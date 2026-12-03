@@ -1,0 +1,29 @@
+{
+  "max": 100,
+  "hungerEmptyHours": 6,
+  "thirstEmptyHours": 4,
+  "fatigueEmptyHours": 16,
+  "drainRun": 25,
+  "recoverWalk": 15,
+  "recoverRest": 30,
+  "fatigueRecoverRest": 0.02,
+  "healthRegenRest": 0.2,
+  "bleedPerSec": 0.5,
+  "starvePerSec": 0.1,
+  "dehydratePerSec": 0.1,
+  "speed": { "walk": 1.4, "run": 3.2, "sneak": 0.8 },
+  "noise": { "walk": 3, "run": 8, "sneak": 1, "call": 20 },
+  "infected": {
+    "sightRange": 10,
+    "sightHalfAngleDeg": 60,
+    "speed": 1.0,
+    "loseAfter": 6,
+    "alertFor": 4,
+    "attackRange": 1.0,
+    "attackCooldown": 1.2,
+    "damage": 8,
+    "bleedSeconds": 15,
+    "tuned": true
+  },
+  "tuned": true
+}

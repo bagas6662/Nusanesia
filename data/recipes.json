@@ -1,0 +1,8 @@
+{
+  "perban_dari_kaos": {
+    "name": "Perban dari kaos",
+    "inputs": { "kaos": 1 },
+    "outputs": { "perban": 2 },
+    "tuned": true
+  }
+}

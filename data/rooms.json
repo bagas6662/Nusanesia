@@ -1,0 +1,10 @@
+{
+  "src": "tipe ruangan dan jenis wadah disusun sendiri; nama tabel loot mengacu ke loot.json (belum dicocokkan dengan media/lua/server/Items/ProceduralDistributions.lua)",
+  "tuned": true,
+  "types": {
+    "ruang_depan": { "weight": 0, "containers": ["laci", "rak"], "loot": "kamar" },
+    "kamar": { "weight": 3, "containers": ["lemari", "laci"], "loot": "kamar" },
+    "dapur": { "weight": 2, "containers": ["lemari_es", "rak"], "loot": "dapur" },
+    "toko": { "weight": 1, "containers": ["rak", "rak"], "loot": "toko" }
+  }
+}

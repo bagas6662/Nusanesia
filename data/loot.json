@@ -1,0 +1,39 @@
+{
+  "src": "tabel disusun sendiri; nama tabel mengacu ke rooms.json (belum dicocokkan dengan media/lua/server/Items/ProceduralDistributions.lua)",
+  "tuned": true,
+  "tables": {
+    "dapur": {
+      "rolls": 2,
+      "entries": [
+        { "id": "bekal", "weight": 3, "min": 1, "max": 2 },
+        { "id": "air", "weight": 3, "min": 1, "max": 2 },
+        { "id": "kaos", "weight": 1, "min": 1, "max": 1 }
+      ]
+    },
+    "kamar": {
+      "rolls": 2,
+      "entries": [
+        { "id": "perban", "weight": 2, "min": 1, "max": 1 },
+        { "id": "kaos", "weight": 3, "min": 1, "max": 1 },
+        { "id": "air", "weight": 1, "min": 1, "max": 1 }
+      ]
+    },
+    "toko": {
+      "rolls": 3,
+      "entries": [
+        { "id": "bekal", "weight": 3, "min": 1, "max": 3 },
+        { "id": "air", "weight": 2, "min": 1, "max": 2 },
+        { "id": "kunci_sedan", "weight": 1, "min": 1, "max": 1 },
+        { "id": "perban", "weight": 1, "min": 1, "max": 1 }
+      ]
+    },
+    "gudang": {
+      "rolls": 2,
+      "entries": [
+        { "id": "papan", "weight": 2, "min": 1, "max": 2 },
+        { "id": "paku", "weight": 3, "min": 2, "max": 6 },
+        { "id": "palu", "weight": 1, "min": 1, "max": 1 }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "items": {
+    "bekal": { "name": "Bekal", "weight": 0.4, "kind": "makanan", "hunger": 35, "tuned": true },
+    "air": { "name": "Air", "weight": 0.5, "kind": "minuman", "thirst": 40, "tuned": true },
+    "perban": { "name": "Perban", "weight": 0.1, "kind": "medis", "tuned": true },
+    "papan": { "name": "Papan", "weight": 2.0, "kind": "bangunan", "tuned": true },
+    "paku": { "name": "Paku", "weight": 0.02, "kind": "bangunan", "tuned": true },
+    "palu": { "name": "Palu", "weight": 1.0, "kind": "perkakas", "tuned": true },
+    "kunci_sedan": { "name": "Kunci sedan", "weight": 0.05, "kind": "kunci", "tuned": true },
+    "kaos": { "name": "Kaos", "weight": 0.2, "kind": "pakaian", "tuned": true }
+  }
+}

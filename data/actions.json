@@ -1,0 +1,12 @@
+{
+  "eat": { "duration": 1.4 },
+  "drink": { "duration": 1.0 },
+  "bandage": { "duration": 2.3 },
+  "barricade": { "duration": 4.0, "tuned": true },
+  "search": { "duration": 1.5, "tuned": true },
+  "open_door": { "duration": 0.5, "tuned": true },
+  "pick": { "duration": 0.6, "tuned": true },
+  "rest": { "duration": 30, "tuned": true },
+  "push": { "duration": 0.4, "tuned": true },
+  "unbarricade": { "duration": 2.0, "tuned": true }
+}
