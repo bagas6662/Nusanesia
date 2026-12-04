@@ -35,6 +35,11 @@ const gameWorld = (() => {
   let infectedRng = null;
   let zoomLevel = 1;
   let index = null;
+  let effects = null;
+  let promptFx = null;
+  let stepTimer = 0;
+  let audio = null;
+  let tenseNow = false;
 
   const $ = (id) => document.getElementById(id);
   const now = () => performance.now();
@@ -52,7 +57,7 @@ const gameWorld = (() => {
   }
 
   function rebuildGrid() {
-    grid = ArenaGrid.createGrid({ bounds: world.bounds, cell: CELL, segments: world.segments, radius: RADIUS });
+    grid = ArenaGrid.createGrid({ bounds: world.bounds, cell: CELL, segments: world.segments, radius: RADIUS, solids: world.solids });
   }
 
   async function loadData() {
@@ -85,8 +90,11 @@ const gameWorld = (() => {
     rebuildGrid();
     index = ArenaSpatial.createSegmentIndex(world.segments, 4);
     renderer = ArenaRender.createRenderer($('board'), world, layout);
+    effects = ArenaVfx.createEffects(renderer);
+    effects.load(['blood-splat', 'hit-spark', 'dust-puff', 'footstep-puff', 'interact-prompt-pulse', 'loot-beam']);
     hud = ArenaHud.createHud(document, ArenaInventory);
-    input = ArenaInput.createInput(window, $('board'), { onTap: tap, onKey: key });
+    audio = ArenaAudio.createAudio(window);
+    input = ArenaInput.createInput(window, $('board'), { onTap: tap, onContext: contextAt, onKey: key });
     ArenaInput.bindPad(document, input.keys);
     bindButtons();
     // Only a running game saves on unload. A stopped game must not overwrite a save that was changed since.
@@ -240,6 +248,20 @@ const gameWorld = (() => {
     return null;
   }
 
+  // Plays an effect if it is loaded. Without it the game simply shows no effect.
+  function fx(name, x, y, opts) {
+    return effects ? effects.play(name, x, y, opts) : null;
+  }
+
+  function interactTarget() {
+    if (!state || state.stats.dead || queue.active) return null;
+    if (nearWater(state.player)) return layout.landmarks.water;
+    const door = nearestDoor(RANGE);
+    if (door) return { x: (door.a.x + door.b.x) / 2, y: (door.a.y + door.b.y) / 2 };
+    const c = nearestContainer(RANGE);
+    return c ? c.pos : null;
+  }
+
   function cancelAction(reason) {
     if (!queue.active) return;
     queue.cancel(reason);
@@ -319,37 +341,257 @@ const gameWorld = (() => {
     return null;
   }
 
+  // A left click or a short touch acts on the nearest thing under the pointer, or walks to the ground.
   function tap(clientX, clientY) {
+    if (!running || state.stats.dead) return;
+    hideMenu();
+    audio.unlock();
+    const w = renderer.screenToWorld(clientX, clientY);
+    if (!w) return;
+    const targets = targetsNear(w);
+    if (targets.length) {
+      goAndAct(targets[0], targets[0].options[0].run);
+      return;
+    }
+    walkTo(w, clientX, clientY);
+  }
+
+  // The context menu lists the options of the nearest things, then walking to the ground there.
+  function contextAt(clientX, clientY) {
     if (!running || state.stats.dead) return;
     const w = renderer.screenToWorld(clientX, clientY);
     if (!w) return;
-    const snap = ArenaGrid.nearestWalkable(grid, w);
-    if (!snap) {
-      msg('Tujuan itu tidak bisa dijangkau.');
-      return;
+    audio.unlock();
+    const sections = targetsNear(w)
+      .slice(0, 3)
+      .map((t) => ({
+        title: t.title,
+        items: t.options.map((o) => ({ label: o.label, run: () => goAndAct(t, o.run) })),
+      }));
+    sections.push({ title: 'Tanah', items: [{ label: 'Jalan ke sini', run: () => walkTo(w, clientX, clientY) }] });
+    showMenu(clientX, clientY, sections);
+  }
+
+  // Things a pointer can act on, nearest first. Each has a title, the point to stand near, how close one must
+  // be to act, and its options. The first option is the default for a left click.
+  function targetsNear(w) {
+    const out = [];
+    for (const s of world.segments) {
+      if (s.kind !== 'door') continue;
+      const mid = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+      const d = dist(mid, w);
+      if (d <= 1.0) out.push(doorTarget(s, mid, d));
     }
-    const path = ArenaGrid.findPath(grid, state.player, snap);
-    if (path === null) {
-      msg('Tidak ada jalan ke sana.');
-      return;
+    for (const h of houses) {
+      for (const c of h.containers) {
+        const d = dist(c.pos, w);
+        if (d <= 1.0) out.push(containerTarget(c, d));
+      }
     }
-    const obj = nearWater(w) || nearestDoor(1.0) || nearestContainer(1.0) || nearestInfected(1.0);
-    state.path = path.length ? path : null;
+    for (const z of state.infected) {
+      const d = dist(z.pos, w);
+      if (d <= 1.0) out.push(infectedTarget(z, d));
+    }
+    const waterD = dist(layout.landmarks.water, w);
+    if (waterD <= 1.6) out.push(waterTarget(waterD));
+    const shelterD = dist(layout.landmarks.shelter, w);
+    if (shelterD <= 1.6) out.push(shelterTarget(shelterD));
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  function doorTarget(s, mid, d) {
+    const options = s.barricaded
+      ? [{ label: 'Lepas papan', run: () => unbuild(s) }]
+      : [
+          { label: s.open ? 'Tutup pintu' : 'Buka pintu', run: () => openDoor(s) },
+          { label: 'Pasang papan', run: () => build(s) },
+        ];
+    return { kind: 'door', title: 'Pintu', pos: mid, reach: RANGE, d, door: s, options };
+  }
+
+  function containerTarget(c, d) {
+    const done = state.searched.has(c.id);
+    return {
+      kind: 'container',
+      title: 'Wadah',
+      pos: c.pos,
+      reach: RANGE,
+      d,
+      options: [{ label: done ? 'Sudah diperiksa' : 'Periksa', run: () => search(c) }],
+    };
+  }
+
+  function infectedTarget(z, d) {
+    return {
+      kind: 'infected',
+      title: 'Terinfeksi',
+      pos: z.pos,
+      reach: RANGE,
+      d,
+      options: [{ label: 'Dorong', run: () => push(z) }],
+    };
+  }
+
+  function waterTarget(d) {
+    return {
+      kind: 'water',
+      title: 'Depot air',
+      pos: layout.landmarks.water,
+      reach: RANGE + 1,
+      d,
+      options: [{ label: 'Isi botol air', run: () => fillWater() }],
+    };
+  }
+
+  function shelterTarget(d) {
+    return {
+      kind: 'shelter',
+      title: 'Pos Braga',
+      pos: layout.landmarks.shelter,
+      reach: SHELTER_RANGE,
+      d,
+      options: [{ label: 'Istirahat', run: () => rest() }],
+    };
+  }
+
+  // Walks to a spot within reach of the target, then runs the action. Acts at once when already in reach.
+  function goAndAct(target, run) {
+    if (dist(state.player, target.pos) <= target.reach) return run();
+    const best = standFor(target);
+    if (!best) return msg('Tidak ada jalan ke sana.');
+    beginPath(best.path, () => {
+      if (dist(state.player, target.pos) <= target.reach + 0.6) run();
+      else msg('Terlalu jauh dari sana.');
+    });
+    return undefined;
+  }
+
+  // A walk to a free spot within reach of the target, as { path, len }, or null. Each side of a door is tried,
+  // nearest to the visitor first, with at most two searches per side.
+  function standFor(target) {
+    const centres = target.door ? doorSides(target.door) : [target.pos];
+    centres.sort((a, b) => dist(a, state.player) - dist(b, state.player));
+    for (const c of centres) {
+      const cells = [];
+      for (const p of ringPoints(c, target.reach)) {
+        const cell = ArenaGrid.nearestWalkable(grid, p, 0.6);
+        if (cell && dist(cell, target.pos) <= target.reach && !cells.some((q) => dist(q, cell) < 0.25)) {
+          cells.push(cell);
+        }
+      }
+      cells.sort((a, b) => dist(a, state.player) - dist(b, state.player));
+      for (const cell of cells.slice(0, 2)) {
+        const path = ArenaGrid.findPath(grid, state.player, cell);
+        if (path !== null) return { path, len: pathLength(state.player, path) };
+      }
+    }
+    return null;
+  }
+
+  // Points on two rings around c, eight directions each, at half and nearly all of radius r.
+  function ringPoints(c, r) {
+    const out = [];
+    for (const f of [0.5, 0.9]) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        out.push({ x: c.x + Math.cos(a) * r * f, y: c.y + Math.sin(a) * r * f });
+      }
+    }
+    return out;
+  }
+
+  // The two points 0.7 m either side of a door's opening.
+  function doorSides(s) {
+    const mid = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+    const len = dist(s.a, s.b) || 1;
+    const nx = -(s.b.y - s.a.y) / len;
+    const ny = (s.b.x - s.a.x) / len;
+    return [
+      { x: mid.x + nx * 0.7, y: mid.y + ny * 0.7 },
+      { x: mid.x - nx * 0.7, y: mid.y - ny * 0.7 },
+    ];
+  }
+
+  function pathLength(from, path) {
+    let total = 0;
+    let prev = from;
+    for (const p of path) {
+      total += dist(prev, p);
+      prev = p;
+    }
+    return total;
+  }
+
+  // Starts a walk. after runs when the walk ends; a path with no steps runs it at once.
+  function beginPath(path, after) {
     state.pathStall = 0;
-    state.afterPath = obj ? use : null;
+    if (!path.length) {
+      state.path = null;
+      state.afterPath = null;
+      if (after) after();
+      return;
+    }
+    state.path = path;
+    state.afterPath = after;
+  }
+
+  // Walks to the ground under the pointer and shows the walk marker there.
+  function walkTo(w, clientX, clientY) {
+    const snap = ArenaGrid.nearestWalkable(grid, w);
+    if (!snap) return msg('Tujuan itu tidak bisa dijangkau.');
+    const path = ArenaGrid.findPath(grid, state.player, snap);
+    if (path === null) return msg('Tidak ada jalan ke sana.');
     const rect = $('board').getBoundingClientRect();
     const marker = $('walkMarker');
-    marker.hidden = false;
+    marker.hidden = path.length === 0;
     marker.style.left = `${clientX - rect.left}px`;
     marker.style.top = `${clientY - rect.top}px`;
-    if (!path.length) {
-      marker.hidden = true;
-      if (state.afterPath) use();
+    beginPath(path, null);
+    return undefined;
+  }
+
+  // Opens the context menu at the pointer. sections: [{ title, items: [{ label, run }] }].
+  function showMenu(clientX, clientY, sections) {
+    const menu = $('ctxMenu');
+    const nodes = [];
+    for (const section of sections) {
+      const title = document.createElement('div');
+      title.className = 'ctx-title';
+      title.textContent = section.title;
+      nodes.push(title);
+      for (const item of section.items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ctx-item';
+        button.setAttribute('role', 'menuitem');
+        button.textContent = item.label;
+        button.addEventListener('click', () => {
+          hideMenu();
+          item.run();
+        });
+        nodes.push(button);
+      }
     }
+    menu.replaceChildren(...nodes);
+    menu.hidden = false;
+    // Placed the same way as the walk marker, and kept inside the board.
+    const board = $('board').getBoundingClientRect();
+    menu.style.left = `${clamp(clientX - board.left, 4, board.width - menu.offsetWidth - 4)}px`;
+    menu.style.top = `${clamp(clientY - board.top, 4, board.height - menu.offsetHeight - 4)}px`;
+    audio.sfx('ui');
+  }
+
+  function hideMenu() {
+    const menu = $('ctxMenu');
+    if (menu.hidden) return;
+    menu.hidden = true;
+    menu.replaceChildren();
   }
 
   function key(code) {
-    if (code === 'KeyE') use();
+    if (code === 'Escape') hideMenu();
+    else if (code === 'KeyM') toggleMute();
+    else if (code === 'KeyE') use();
     else if (code === 'KeyI') toggleBag();
     else if (code === 'KeyC') toggleQuiet();
     else if (code === 'KeyQ') call();
@@ -389,8 +631,7 @@ const gameWorld = (() => {
     startAction('rest', () => msg('Kamu selesai beristirahat.'));
   }
 
-  function build() {
-    const door = nearestDoor(RANGE);
+  function build(door = nearestDoor(RANGE)) {
     if (!door) return msg('Tidak ada pintu di dekatmu.');
     if (door.barricaded) return msg('Pintu ini sudah terpasang papan.');
     if (ArenaInventory.countItem(inv, 'papan') < 1 || ArenaInventory.countItem(inv, 'paku') < 2) {
@@ -406,12 +647,12 @@ const gameWorld = (() => {
       state.openDoors.delete(door.doorId);
       state.barricades.add(door.doorId);
       rebuildGrid();
+      audio.sfx('hammer');
       msg('Papan terpasang.');
     });
   }
 
-  function unbuild() {
-    const door = nearestDoor(RANGE);
+  function unbuild(door = nearestDoor(RANGE)) {
     if (!door || !door.barricaded) return msg('Tidak ada papan di pintu dekatmu.');
     startAction('unbarricade', () => {
       door.barricaded = false;
@@ -425,6 +666,9 @@ const gameWorld = (() => {
     if (door.barricaded) return msg('Pintu ini terpasang papan.');
     startAction('open_door', () => {
       door.open = !door.open;
+      const mid = { x: (door.a.x + door.b.x) / 2, y: (door.a.y + door.b.y) / 2 };
+      audio.sfx(door.open ? 'door_open' : 'door_close', { dist: dist(mid, state.player) });
+      fx('dust-puff', mid.x, mid.y, { height: 0.9, y: 0.3 });
       if (door.open) state.openDoors.add(door.doorId);
       else state.openDoors.delete(door.doorId);
       rebuildGrid();
@@ -443,7 +687,9 @@ const gameWorld = (() => {
       for (const { id, qty } of found) {
         if (ArenaInventory.addItem(inv, id, qty)) names.push(`${data.items.items[id].name} × ${qty}`);
       }
+      audio.sfx(names.length ? 'pickup' : 'rustle');
       msg(names.length ? `Kamu menemukan ${names.join(', ')}.` : 'Tidak ada yang berguna di sini.');
+      if (names.length) fx('loot-beam', container.pos.x, container.pos.y, { height: 2.5, y: 1.25, seconds: 1.5 });
     });
   }
 
@@ -468,8 +714,7 @@ const gameWorld = (() => {
     msg('Tidak ada yang bisa diinteraksi di dekat sini.');
   }
 
-  function push() {
-    const z = nearestInfected(RANGE);
+  function push(z = nearestInfected(RANGE)) {
     if (!z) return msg('Tidak ada terinfeksi di dekatmu.');
     startAction('push', () => {
       const dx = z.pos.x - state.player.x;
@@ -478,6 +723,7 @@ const gameWorld = (() => {
       const r = ArenaCollide.moveAndSlide(z.pos, { x: (dx / d) * 1.2, y: (dy / d) * 1.2 }, RADIUS, index.near(z.pos, 3));
       z.pos = { x: r.x, y: r.y };
       z.stun = 2;
+      fx('hit-spark', z.pos.x, z.pos.y, { height: 0.9, y: 0.9, seconds: 0.6 });
       msg('Terinfeksi terhuyung.');
     });
   }
@@ -491,6 +737,11 @@ const gameWorld = (() => {
   function toggleQuiet() {
     state.sneak = !state.sneak;
     $('quiet').setAttribute('aria-pressed', String(state.sneak));
+  }
+
+  function toggleMute() {
+    const muted = audio.toggleMute();
+    msg(muted ? 'Suara dimatikan.' : 'Suara dinyalakan.');
   }
 
   function toggleRun() {
@@ -533,14 +784,17 @@ const gameWorld = (() => {
     on('drink', drink);
     on('dress', dress);
     on('rest', rest);
-    on('build', build);
-    on('unbuild', unbuild);
-    on('use', use);
-    on('push', push);
+    on('build', () => build());
+    on('unbuild', () => unbuild());
     on('more', toggleMore);
     on('quiet', toggleQuiet);
     on('run', toggleRun);
     on('call', call);
+    // A press outside the context menu closes it. Presses inside reach the menu's own buttons.
+    document.addEventListener('pointerdown', (e) => {
+      const menu = $('ctxMenu');
+      if (!menu.hidden && !menu.contains(e.target)) hideMenu();
+    });
   }
 
   function missionText() {
@@ -562,6 +816,14 @@ const gameWorld = (() => {
   function updateHud(t) {
     if (t - uiTimer < 100) return;
     uiTimer = t;
+    const target = interactTarget();
+    if (target && effects) {
+      if (promptFx) effects.move(promptFx, target.x, target.y);
+      else promptFx = fx('interact-prompt-pulse', target.x, target.y, { loop: true, height: 0.7, y: 1.9 });
+    } else if (promptFx) {
+      effects.stop(promptFx);
+      promptFx = null;
+    }
     hud.vitals(state.stats, { distanceMeters: dist(state.player, objectivePos()) * layout.unitMeters });
     hud.bag(inv, state.stats);
     if (t > statusUntil && !state.stats.dead) hud.message(missionText());
@@ -608,6 +870,17 @@ const gameWorld = (() => {
       }
     }
     if (want && travelled > 1e-4) $('walkMarker').hidden = true;
+    if (want && !state.sneak && travelled > 1e-4) {
+      stepTimer += dt;
+      if (stepTimer >= (running ? 0.35 : 0.5)) {
+        stepTimer = 0;
+        audio.sfx(running ? 'run_step' : 'footstep');
+        if (running) fx('dust-puff', state.player.x, state.player.y, { height: 0.9, y: 0.3 });
+        else fx('footstep-puff', state.player.x, state.player.y, { height: 0.45, y: 0.1 });
+      }
+    } else {
+      stepTimer = 0;
+    }
 
     if (state.noiseTimer > 0) {
       state.noiseTimer -= dt;
@@ -635,9 +908,19 @@ const gameWorld = (() => {
       });
       if (z.attackReady) {
         state.stats = ArenaStats.hit(state.stats, data.stats.infected.damage, data.stats.infected.bleedSeconds);
+        state.hitSerial = (state.hitSerial || 0) + 1;
+        fx('blood-splat', state.player.x, state.player.y, { height: 1.2, y: 1.0, seconds: 1.2 });
+        audio.sfx('hit');
         cancelAction('hit');
         msg('Kamu terluka.');
       }
+      const d = dist(z.pos, state.player);
+      if (d < 25 && Math.random() < dt * 0.03) audio.sfx('groan', { dist: d, gain: 0.7 });
+    }
+    const tense = state.infected.some((z) => dist(z.pos, state.player) < 12);
+    if (tense !== tenseNow) {
+      tenseNow = tense;
+      audio.setTense(tense);
     }
 
     const r2 = queue.tick(dt);
@@ -647,12 +930,13 @@ const gameWorld = (() => {
 
   function render() {
     renderer.frame({
-      player: state.player,
-      infected: state.infected.map((z) => ({ id: z.id, x: z.pos.x, y: z.pos.y, state: z.state })),
+      player: { x: state.player.x, y: state.player.y, facing: state.player.facing, sneaking: state.sneak },
+      infected: state.infected.map((z) => ({ id: z.id, x: z.pos.x, y: z.pos.y, state: z.state, stun: z.stun })),
       insideLotId: insideLotId(state.player),
       night: weatherState.night,
       rain: weatherState.rain,
       openDoorIds: state.openDoors,
+      hits: state.hitSerial || 0,
     });
   }
 
@@ -661,6 +945,8 @@ const gameWorld = (() => {
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
     update(dt);
+    if (effects) effects.update(dt);
+    audio.update();
     render();
     updateHud(t);
     raf = requestAnimationFrame(frame);
@@ -677,6 +963,8 @@ const gameWorld = (() => {
       return;
     }
     newOrLoad(spawnKey);
+    audio.unlock();
+    audio.setWeather(weatherState);
     renderer.resize();
     running = true;
     last = now();
@@ -689,8 +977,13 @@ const gameWorld = (() => {
 
   function stop() {
     running = false;
+    hideMenu();
     cancelAnimationFrame(raf);
     clearInterval(saveTimer);
+    if (effects && promptFx) {
+      effects.stop(promptFx);
+      promptFx = null;
+    }
     if (state) save();
   }
 
@@ -702,6 +995,7 @@ const gameWorld = (() => {
     },
     weather(rain, night) {
       weatherState = { rain: Boolean(rain), night: Boolean(night) };
+      if (audio) audio.setWeather(weatherState);
     },
   };
 })();

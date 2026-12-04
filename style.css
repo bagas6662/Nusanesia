@@ -23,6 +23,11 @@
 .gamefoot{padding:7px 12px 9px;pointer-events:none;background:linear-gradient(transparent,#121713c9);gap:10px}
 .belt,.controls{pointer-events:auto}.hotbar,.driving .controls{display:flex}.gamefoot .controls{display:none}.driving .gamefoot .controls{display:grid}
 .hotbar button{min-height:44px;min-width:59px}#game .moves{display:block;color:#fff;font:12px/1.35 "Segoe UI",sans-serif;text-shadow:0 1px 2px #101010}
+.ctx-menu{position:absolute;z-index:520;min-width:190px;max-width:min(270px,80vw);background:#252a27f5;border:1px solid #77786b;box-shadow:0 6px 16px #1119;padding-bottom:4px;font:13px/1.3 "Segoe UI",sans-serif}
+.ctx-menu[hidden]{display:none}
+#game .ctx-title{padding:5px 10px 4px;background:#393d37;border-bottom:1px solid #77786b;color:#decda7;font-size:12px;font-weight:600}
+#game .ctx-item{display:block;width:100%;min-height:34px;margin:0;padding:6px 12px;text-align:left;border:0;border-radius:0;background:transparent;box-shadow:none;color:#eeeade;font:inherit;font-weight:500;cursor:pointer}
+#game .ctx-item:hover,#game .ctx-item:focus-visible{background:#515546;outline:none}
 #extraActions{display:flex;flex-wrap:wrap;gap:3px;position:absolute;bottom:100%;background:#202520f5;padding:6px;border:1px solid #646757;max-width:285px}
 #extraActions button{min-height:44px}#stats{font-size:11px;line-height:1.3;color:#eae6d6}
 #bag{top:84px;bottom:auto;left:auto;right:65px;width:min(320px,calc(100vw - 30px));max-height:65dvh;overflow:auto;background:#252a27f5;padding:0 12px 12px;box-shadow:0 7px 22px #1117}

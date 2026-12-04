@@ -1,7 +1,7 @@
 function hasLocalSession(){try{return !!JSON.parse(localStorage.getItem('nusa.pz.v1'))?.player;}catch{return false;}}
 const scriptsLoaded=new Set();
 async function loadArea(){
-  for(const name of ['braga.js','district.js','three.min.js','arena/core/rng.js','arena/core/geom.js','arena/core/collide.js','arena/core/grid.js','arena/core/actions.js','arena/core/inventory.js','arena/core/recipes.js','arena/core/loot.js','arena/core/missions.js','arena/core/stats.js','arena/core/infected.js','arena/core/save.js','arena/core/spatial.js','arena/world/layout.js','arena/world/houses.js','arena/world/world.js','arena/render/scene.js','arena/render/hud.js','arena/input.js','arena/game.js']){
+  for(const name of ['braga.js','district.js','three.min.js','arena/core/rng.js','arena/core/geom.js','arena/core/collide.js','arena/core/grid.js','arena/core/actions.js','arena/core/inventory.js','arena/core/recipes.js','arena/core/loot.js','arena/core/missions.js','arena/core/stats.js','arena/core/infected.js','arena/core/save.js','arena/core/spatial.js','arena/world/layout.js','arena/world/houses.js','arena/world/world.js','arena/render/uv.js','arena/render/tiles.js','arena/render/actors.js','arena/render/scene.js','arena/core/fxtiming.js','arena/render/vfx.js','arena/render/hud.js','arena/input.js','arena/audio.js','arena/game.js']){
     if(scriptsLoaded.has(name))continue;
     await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=name;s.onload=resolve;s.onerror=reject;document.body.append(s);});
     scriptsLoaded.add(name);
@@ -21,7 +21,7 @@ function selectProvince(){
 function updatePanel(){
   const ready=province.value==='32'&&city.value==='Kota Bandung',resume=ready&&(typeof gameWorld!=='undefined' ? gameWorld.hasSave() : hasLocalSession());
   el('spawnLabel').hidden=!ready||resume;el('enter').disabled=!ready;
-  el('info').textContent=ready?'Braga · Jalan dan bangunan mengikuti peta kawasan.':'Kawasan ini tercatat di atlas. Area bermain sedang dikembangkan.';
+  el('info').textContent=ready?'Braga · Jalan mengikuti peta kawasan, rumah dibangun ulang untuk arena.':'Kawasan ini tercatat di atlas. Area bermain sedang dikembangkan.';
   el('enter').textContent=ready?(resume?'Lanjutkan di Braga →':'Masuk kawasan →'):'Belum dapat dimainkan';
 }
 province.onchange=()=>{selectProvince();focusRegion();};city.onchange=()=>{updatePanel();focusCity();};province.value='32';selectProvince();

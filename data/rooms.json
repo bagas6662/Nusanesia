@@ -1,10 +1,46 @@
 {
-  "src": "tipe ruangan dan jenis wadah disusun sendiri; nama tabel loot mengacu ke loot.json (belum dicocokkan dengan media/lua/server/Items/ProceduralDistributions.lua)",
+  "src": "tipe ruangan, wadah, dan perabot disusun sendiri; nama tabel loot mengacu ke loot.json (belum dicocokkan dengan media/lua/server/Items/ProceduralDistributions.lua). sx sepanjang sumbu panjang rumah, sy melintang, h tinggi (meter).",
   "tuned": true,
   "types": {
-    "ruang_depan": { "weight": 0, "containers": ["laci", "rak"], "loot": "kamar" },
-    "kamar": { "weight": 3, "containers": ["lemari", "laci"], "loot": "kamar" },
-    "dapur": { "weight": 2, "containers": ["lemari_es", "rak"], "loot": "dapur" },
-    "toko": { "weight": 1, "containers": ["rak", "rak"], "loot": "toko" }
+    "ruang_depan": {
+      "weight": 0,
+      "containers": ["laci", "rak"],
+      "loot": "kamar",
+      "furniture": [
+        { "kind": "sofa", "sx": 2.0, "sy": 0.9, "h": 0.8, "color": "#7a4d3c" },
+        { "kind": "meja", "sx": 1.1, "sy": 0.7, "h": 0.75, "color": "#8b6a45" },
+        { "kind": "rak_buku", "sx": 1.6, "sy": 0.4, "h": 1.9, "color": "#6b5440" }
+      ]
+    },
+    "kamar": {
+      "weight": 3,
+      "containers": ["lemari", "laci"],
+      "loot": "kamar",
+      "furniture": [
+        { "kind": "ranjang", "sx": 2.0, "sy": 1.2, "h": 0.55, "color": "#8fa9b5" },
+        { "kind": "lemari_baju", "sx": 1.5, "sy": 0.6, "h": 2.0, "color": "#6f5238" },
+        { "kind": "meja_belajar", "sx": 1.1, "sy": 0.6, "h": 0.75, "color": "#8a7150" }
+      ]
+    },
+    "dapur": {
+      "weight": 2,
+      "containers": ["lemari_es", "rak"],
+      "loot": "dapur",
+      "furniture": [
+        { "kind": "meja_dapur", "sx": 2.4, "sy": 0.6, "h": 0.9, "color": "#d8cfbf" },
+        { "kind": "kulkas", "sx": 0.7, "sy": 0.7, "h": 1.8, "color": "#e9ecef" },
+        { "kind": "meja_makan", "sx": 1.0, "sy": 0.8, "h": 0.75, "color": "#8b6a45" }
+      ]
+    },
+    "toko": {
+      "weight": 1,
+      "containers": ["rak", "rak"],
+      "loot": "toko",
+      "furniture": [
+        { "kind": "rak_toko", "sx": 2.0, "sy": 0.5, "h": 2.0, "color": "#6b5440" },
+        { "kind": "rak_toko", "sx": 2.0, "sy": 0.5, "h": 2.0, "color": "#6b5440" },
+        { "kind": "meja_kasir", "sx": 1.8, "sy": 0.6, "h": 1.0, "color": "#9a7b55" }
+      ]
+    }
   }
 }

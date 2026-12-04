@@ -21,8 +21,9 @@
     return j * grid.cols + i;
   }
 
-  // A cell is blocked when its centre is within radius of a closed segment.
-  function createGrid({ bounds, cell, segments, radius }) {
+  // A cell is blocked when its centre is within radius of a closed segment, or inside a solid polygon
+  // (furniture and containers are solid all the way through, not only at their edges).
+  function createGrid({ bounds, cell, segments, radius, solids = [] }) {
     const cols = Math.ceil((bounds.maxX - bounds.minX) / cell);
     const rows = Math.ceil((bounds.maxY - bounds.minY) / cell);
     const grid = { cell, minX: bounds.minX, minY: bounds.minY, cols, rows, blocked: new Uint8Array(cols * rows) };
@@ -37,6 +38,28 @@
         for (let i = i0; i <= i1; i++) {
           const idx = j * cols + i;
           if (G.distToSegment(centerOf(grid, idx), s.a, s.b) < radius) grid.blocked[idx] = 1;
+        }
+      }
+    }
+    for (const poly of solids) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of poly) {
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y);
+        maxY = Math.max(maxY, p.y);
+      }
+      const i0 = Math.max(0, Math.floor((minX - grid.minX) / cell));
+      const i1 = Math.min(cols - 1, Math.floor((maxX - grid.minX) / cell));
+      const j0 = Math.max(0, Math.floor((minY - grid.minY) / cell));
+      const j1 = Math.min(rows - 1, Math.floor((maxY - grid.minY) / cell));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const idx = j * cols + i;
+          if (G.pointInPolygon(centerOf(grid, idx), poly)) grid.blocked[idx] = 1;
         }
       }
     }
