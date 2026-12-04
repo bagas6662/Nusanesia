@@ -63,6 +63,7 @@
         }
       }
     }
+    grid.region = labelRegions(grid);
     return grid;
   }
 
@@ -97,6 +98,44 @@
       if (best && bestD <= k * grid.cell) break;
     }
     return best;
+  }
+
+  // Gives every free cell a region id, so reachability is a lookup instead of a search. Steps match findPath.
+  function labelRegions(grid) {
+    const { cols, rows, blocked } = grid;
+    const region = new Int32Array(cols * rows).fill(-1);
+    const queue = new Int32Array(cols * rows);
+    let id = 0;
+    for (let s = 0; s < region.length; s++) {
+      if (blocked[s] || region[s] !== -1) continue;
+      let head = 0;
+      let tail = 0;
+      queue[tail++] = s;
+      region[s] = id;
+      while (head < tail) {
+        const cur = queue[head++];
+        const ci = cur % cols;
+        const cj = (cur - ci) / cols;
+        for (const [di, dj] of DIRS) {
+          const ni = ci + di;
+          const nj = cj + dj;
+          if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+          const next = nj * cols + ni;
+          if (blocked[next] || region[next] !== -1) continue;
+          if (di !== 0 && dj !== 0 && (blocked[cj * cols + ni] || blocked[nj * cols + ci])) continue;
+          region[next] = id;
+          queue[tail++] = next;
+        }
+      }
+      id++;
+    }
+    return region;
+  }
+
+  // Region of the free cell nearest p, or -1 when none lies within maxRadius.
+  function regionAt(grid, p, maxRadius = 10) {
+    const c = nearestWalkable(grid, p, maxRadius);
+    return c ? grid.region[indexOf(grid, c)] : -1;
   }
 
   class MinHeap {
@@ -219,5 +258,5 @@
     return reduce(grid, seq);
   }
 
-  return { createGrid, findPath, nearestWalkable, isBlocked };
+  return { createGrid, findPath, nearestWalkable, isBlocked, regionAt };
 });

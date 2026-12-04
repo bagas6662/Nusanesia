@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { createGrid, findPath, nearestWalkable, isBlocked } = require('../arena/core/grid.js');
+const { createGrid, findPath, nearestWalkable, isBlocked, regionAt } = require('../arena/core/grid.js');
 
 const wallSeg = (x, y0, y1) => ({ a: { x, y: y0 }, b: { x, y: y1 }, kind: 'wall', open: false });
 const pointSeg = (x, y) => ({ a: { x, y }, b: { x, y }, kind: 'wall', open: false });
@@ -74,4 +74,32 @@ test('600x1000 grid path under 500 ms', () => {
   const ms = Date.now() - t0;
   assert.ok(path, 'no path found');
   assert.ok(ms < 500, `took ${ms} ms`);
+});
+
+test('a closed wall splits the walkable cells into two regions', () => {
+  const g = createGrid({ bounds: { minX: -5, minY: -5, maxX: 10, maxY: 5 }, cell: 0.5, segments: [wallSeg(2, -5, 5)], radius: 0.3 });
+  const west = regionAt(g, { x: 0, y: 0 });
+  const east = regionAt(g, { x: 4, y: 0 });
+  assert.ok(west >= 0 && east >= 0, 'a free point has no region');
+  assert.notStrictEqual(west, east);
+});
+
+test('two free spots share a region exactly when a path joins them', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: -3, y: 3 }, { x: 6, y: -3 }];
+  const walls = [wallSeg(2, -5, -1), wallSeg(2, 1, 5)];
+  const door = { a: { x: 2, y: -1 }, b: { x: 2, y: 1 }, kind: 'door', open: false };
+  const bounds = { minX: -5, minY: -5, maxX: 10, maxY: 5 };
+  const grids = [
+    ['shut', createGrid({ bounds, cell: 0.5, segments: [...walls, door], radius: 0.3 })],
+    ['open', createGrid({ bounds, cell: 0.5, segments: [...walls, { ...door, open: true }], radius: 0.3 })],
+  ];
+  for (const [name, g] of grids) {
+    for (const a of pts) {
+      for (const b of pts) {
+        const same = regionAt(g, a) === regionAt(g, b);
+        const joined = findPath(g, a, nearestWalkable(g, b)) !== null;
+        assert.strictEqual(same, joined, `${name} door: ${a.x},${a.y} to ${b.x},${b.y}`);
+      }
+    }
+  }
 });

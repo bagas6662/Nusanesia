@@ -294,7 +294,7 @@ const gameWorld = (() => {
       if (s.kind !== 'door') continue;
       const mid = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
       const d = dist(mid, state.player);
-      if (d <= bestD) {
+      if (d <= bestD && reachable(doorTarget(s, mid, d))) {
         bestD = d;
         best = s;
       }
@@ -308,7 +308,7 @@ const gameWorld = (() => {
     for (const h of houses) {
       for (const c of h.containers) {
         const d = dist(c.pos, state.player);
-        if (d <= bestD) {
+        if (d <= bestD && reachable(containerTarget(c, d))) {
           bestD = d;
           best = c;
         }
@@ -396,7 +396,7 @@ const gameWorld = (() => {
     if (waterD <= 1.6) out.push(waterTarget(waterD));
     const shelterD = dist(layout.landmarks.shelter, w);
     if (shelterD <= 1.6) out.push(shelterTarget(shelterD));
-    return out.sort((a, b) => a.d - b.d);
+    return out.filter((t) => reachable(t)).sort((a, b) => a.d - b.d);
   }
 
   function doorTarget(s, mid, d) {
@@ -466,24 +466,34 @@ const gameWorld = (() => {
     return undefined;
   }
 
-  // A walk to a free spot within reach of the target, as { path, len }, or null. Each side of a door is tried,
-  // nearest to the visitor first, with at most two searches per side.
-  function standFor(target) {
+  // Free spots within reach of the target, nearest to the visitor first. Both sides of a door count.
+  function standCells(target) {
     const centres = target.door ? doorSides(target.door) : [target.pos];
-    centres.sort((a, b) => dist(a, state.player) - dist(b, state.player));
+    const cells = [];
     for (const c of centres) {
-      const cells = [];
       for (const p of ringPoints(c, target.reach)) {
         const cell = ArenaGrid.nearestWalkable(grid, p, 0.6);
         if (cell && dist(cell, target.pos) <= target.reach && !cells.some((q) => dist(q, cell) < 0.25)) {
           cells.push(cell);
         }
       }
-      cells.sort((a, b) => dist(a, state.player) - dist(b, state.player));
-      for (const cell of cells.slice(0, 2)) {
-        const path = ArenaGrid.findPath(grid, state.player, cell);
-        if (path !== null) return { path, len: pathLength(state.player, path) };
-      }
+    }
+    return cells.sort((a, b) => dist(a, state.player) - dist(b, state.player));
+  }
+
+  // Whether a spot in reach of the target lies in the visitor's walkable region. A shut door splits regions.
+  function reachable(target) {
+    const here = ArenaGrid.regionAt(grid, state.player, 2);
+    return standCells(target).some((c) => ArenaGrid.regionAt(grid, c) === here);
+  }
+
+  // A walk to a free spot within reach of the target, as { path, len }, or null.
+  function standFor(target) {
+    const here = ArenaGrid.regionAt(grid, state.player, 2);
+    const cells = standCells(target).filter((c) => ArenaGrid.regionAt(grid, c) === here);
+    for (const cell of cells.slice(0, 2)) {
+      const path = ArenaGrid.findPath(grid, state.player, cell);
+      if (path !== null) return { path, len: pathLength(state.player, path) };
     }
     return null;
   }
