@@ -480,8 +480,8 @@
     const blobGeometry = new T.CircleGeometry(0.5, 16);
     blobGeometry.rotateX(-Math.PI / 2);
     const blobMaterial = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
-    function figure(type) {
-      const actor = streetActor(T, scene, type);
+    function figure(type, look) {
+      const actor = streetActor(T, scene, type, look);
       actor.root.scale.setScalar(ACTOR_SCALE);
       actor.root.traverse((o) => {
         if (o.isMesh) o.castShadow = false;
@@ -492,7 +492,23 @@
       scene.add(blob);
       return { actor, blob };
     }
-    const playerFigure = figure(0);
+    // The survivor is rebuilt only when its look changes, so each game start shows the look saved last.
+    let playerFigure = null;
+    let playerKey = '';
+    function setSurvivor(look) {
+      const key = JSON.stringify(look);
+      if (playerFigure && key === playerKey) return;
+      if (playerFigure) {
+        scene.remove(playerFigure.actor.root);
+        scene.remove(playerFigure.blob);
+        playerFigure.actor.root.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) o.material.dispose();
+        });
+      }
+      playerFigure = figure(0, look);
+      playerKey = key;
+    }
     const infectedFigures = new Map();
 
     function applyMood(key) {
@@ -658,7 +674,7 @@
     }
 
     resize();
-    return { frame, setZoom, resize, screenToWorld, dispose, scene };
+    return { frame, setZoom, resize, screenToWorld, dispose, scene, setSurvivor };
   }
 
   // Andrew's monotone chain. Used for the roof outline of each house.

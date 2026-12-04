@@ -41,6 +41,6 @@ async function updateWeather(){
     gameWorld.weather(rain,!c.is_day);
   }catch{el('weather').textContent='Data cuaca Braga sedang tidak tersedia.';gameWorld.weather(false,night);}
 }
-el('enter').onclick=async()=>{el('enter').disabled=true;try{await loadArea();}catch{el('info').textContent='Gagal memuat kawasan. Coba kembali.';el('enter').disabled=false;return;}el('atlas').hidden=true;el('game').hidden=false;gameWorld.start(el('spawn').value);el('board').focus();updateWeather();weatherTimer=setInterval(updateWeather,15*60*1000);};
-el('back').onclick=()=>{clearInterval(weatherTimer);gameWorld.stop();el('game').hidden=true;el('atlas').hidden=false;worldMap.invalidateSize();updatePanel();el('enter').focus();};
+el('enter').onclick=async()=>{el('enter').disabled=true;try{await loadArea();}catch{el('info').textContent='Gagal memuat kawasan. Coba kembali.';el('enter').disabled=false;return;}el('atlas').hidden=true;el('game').hidden=false;window.nusaAudio&&window.nusaAudio.setScene('city');gameWorld.start(el('spawn').value);el('board').focus();updateWeather();weatherTimer=setInterval(updateWeather,15*60*1000);};
+el('back').onclick=()=>{clearInterval(weatherTimer);gameWorld.stop();window.nusaAudio&&window.nusaAudio.setScene('menu');el('game').hidden=true;el('atlas').hidden=false;worldMap.invalidateSize();updatePanel();el('enter').focus();};
 

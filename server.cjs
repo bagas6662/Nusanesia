@@ -15,6 +15,7 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
 };
 const FOLDERS = ['arena/', 'data/', 'assets/', 'ui/'];
 
@@ -36,6 +37,23 @@ function resolveRequest(urlPath) {
   return { file: rel, type };
 }
 
+// The bytes a Range header asks for: { start, end }, 'unsatisfiable', or null for the whole file.
+function byteRange(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header || '');
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+  let start;
+  let end;
+  if (match[1] === '') {
+    start = Math.max(0, size - Number(match[2]));
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
+  }
+  if (start > end || start >= size) return 'unsatisfiable';
+  return { start, end };
+}
+
 function createServer(root) {
   const base = path.resolve(root);
   return http.createServer((req, res) => {
@@ -54,8 +72,23 @@ function createServer(root) {
       return;
     }
     fs.readFile(full, (error, data) => {
-      if (error) res.writeHead(404).end();
-      else res.writeHead(200, { 'Content-Type': hit.type }).end(data);
+      if (error) {
+        res.writeHead(404).end();
+        return;
+      }
+      const range = byteRange(req.headers.range, data.length);
+      if (range === 'unsatisfiable') {
+        res.writeHead(416, { 'Content-Range': `bytes */${data.length}` }).end();
+      } else if (range) {
+        res.writeHead(206, {
+          'Content-Type': hit.type,
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes ${range.start}-${range.end}/${data.length}`,
+          'Content-Length': range.end - range.start + 1,
+        }).end(data.subarray(range.start, range.end + 1));
+      } else {
+        res.writeHead(200, { 'Content-Type': hit.type, 'Accept-Ranges': 'bytes' }).end(data);
+      }
     });
   });
 }

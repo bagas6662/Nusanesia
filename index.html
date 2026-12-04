@@ -1,8 +1,8 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#151d20"><link rel="icon" href="data:,"><title>Nusanésia · Peta penyintas</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/menu.css"></head><body>
 <main id="menu" class="screen menu" aria-label="Menu utama">
-<div class="menu-art" aria-hidden="true"></div><div class="menu-shade" aria-hidden="true"></div>
+<div class="menu-art" aria-hidden="true"><video poster="assets/menu/menu-wide.jpg" autoplay muted loop playsinline preload="auto"><source src="assets/menu/menu-tall.mp4" type="video/mp4" media="(max-width: 899px) and (orientation: portrait)"><source src="assets/menu/menu-wide.mp4" type="video/mp4"></video></div><div class="menu-shade" aria-hidden="true"></div>
 <div class="menu-wrap">
-<div class="menu-langs" role="group" aria-label="Bahasa"><button type="button" class="lang" data-lang="id" aria-pressed="false">ID</button><button type="button" class="lang" data-lang="en" aria-pressed="false">EN</button></div>
+<div class="menu-top"><button type="button" class="avatar-btn" id="btnProfile"><span class="avatar-chip" id="menuAvatar" aria-hidden="true"></span><span class="avatar-name" id="menuName">Penyintas</span></button><div class="menu-langs" role="group" aria-label="Bahasa"><button type="button" class="lang" data-lang="id" aria-pressed="false"><svg class="flag" viewBox="0 0 3 2" aria-hidden="true" focusable="false"><rect width="3" height="1" fill="#ce1126"/><rect y="1" width="3" height="1" fill="#ffffff"/></svg><span>ID</span></button><button type="button" class="lang" data-lang="en" aria-pressed="false"><svg class="flag" viewBox="0 0 60 30" aria-hidden="true" focusable="false"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#c8102e" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#c8102e" stroke-width="6"/></g></svg><span>EN</span></button></div></div>
 <div class="menu-head"><p class="kicker" data-i18n="app.kicker">Nusanésia · Jalan Braga, Bandung</p><h1 class="title" data-i18n="app.title">WABAH SILANG</h1><p class="blurb" data-i18n="app.blurb">Bertahan setelah wabah. Setiap pilihan punya harga.</p></div>
 <nav class="menu-buttons" aria-label="Menu"><button type="button" class="menu-btn primary" id="btnPlay" data-i18n="menu.play">Main</button><button type="button" class="menu-btn" id="btnScores" data-i18n="menu.scores">Papan skor</button><button type="button" class="menu-btn" id="btnGuide" data-i18n="menu.guide">Cara bermain</button></nav>
 <section class="latest" aria-labelledby="latestTitle"><h2 id="latestTitle" data-i18n="menu.latest">Update terbaru</h2><p class="latest-meta" id="latestMeta"></p><ul class="latest-lines" id="latestLines"></ul></section>
@@ -26,6 +26,39 @@
 <table class="board" id="scoresTable" hidden><thead><tr><th data-i18n="scores.rank">No</th><th data-i18n="scores.survivor">Penyintas</th><th data-i18n="scores.time">Waktu bertahan</th><th data-i18n="scores.date">Tanggal</th></tr></thead><tbody id="scoresBody"></tbody></table>
 </div>
 </main>
+<main id="character" class="screen page" aria-label="Buat penyintas" hidden>
+<div class="page-wrap wide">
+<div><button type="button" class="back" data-back="menu" data-i18n="menu.back">Kembali</button></div>
+<h1 class="page-title" data-i18n="character.title">Buat penyintas</h1>
+<p class="page-intro" data-i18n="character.intro">Pilih rupamu. Tautan profil Instagram atau TikTok bisa mengisi namamu sendiri.</p>
+<form class="create" id="characterForm" novalidate>
+<figure class="create-look"><div class="avatar-frame" id="lookPreview"></div><figcaption class="hint" data-i18n="character.preview">Pratinjau. Ubah pilihanmu, gambarnya ikut berubah.</figcaption></figure>
+<div class="create-fields">
+<div class="field"><label for="nameInput" data-i18n="character.name">Nama</label><input id="nameInput" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="nameHint"><p class="hint" id="nameHint" data-i18n="character.nameHint">Maksimal 16 karakter. Kalau kosong, namamu jadi Penyintas.</p></div>
+<div class="field"><label for="socialInput" data-i18n="character.social">Link profil Instagram atau TikTok</label><input id="socialInput" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="socialHint socialStatus"><p class="hint" id="socialHint" data-i18n="character.socialHint">Tempel link profil, misalnya instagram.com/nama atau tiktok.com/@nama. Boleh dikosongkan.</p><p class="status" id="socialStatus" role="status" aria-live="polite"></p></div>
+<fieldset class="choice-group"><legend data-i18n="character.look.hair">Model rambut</legend><div class="choices" id="hairChoices"></div></fieldset>
+<fieldset class="choice-group"><legend data-i18n="character.look.hairColor">Warna rambut</legend><div class="choices" id="hairColorChoices"></div></fieldset>
+<fieldset class="choice-group"><legend data-i18n="character.look.skin">Warna kulit</legend><div class="choices" id="skinChoices"></div></fieldset>
+<fieldset class="choice-group"><legend data-i18n="character.look.jacket">Warna jaket</legend><div class="choices" id="jacketChoices"></div></fieldset>
+<fieldset class="choice-group"><legend data-i18n="character.look.accessory">Aksesori</legend><div class="choices" id="accessoryChoices"></div></fieldset>
+<p class="status" id="formStatus" role="alert"></p>
+<button type="submit" class="menu-btn primary" data-i18n="character.next">Lanjut ke peta</button>
+</div>
+</form>
+</div>
+</main>
+<main id="profile" class="screen page" aria-label="Profil penyintas" hidden>
+<div class="page-wrap">
+<div><button type="button" class="back" data-back="menu" data-i18n="menu.back">Kembali</button></div>
+<h1 class="page-title" id="profileName">Penyintas</h1>
+<div class="profile-card">
+<div class="avatar-frame profile-avatar" id="profileAvatar"></div>
+<p class="hint" id="profileEmpty" data-i18n="profile.none">Belum ada link Instagram atau TikTok.</p>
+<div class="profile-links" id="profileLinks"></div>
+<button type="button" class="menu-btn" id="btnEditProfile" data-i18n="profile.edit">Ubah penyintas</button>
+</div>
+</div>
+</main>
 <main id="atlas" hidden><div id="map" aria-label="Peta Indonesia interaktif"></div>
 <header><b>Nusanésia</b><span>ATLAS PENYINTAS</span><time id="clock"></time><button id="toMenu" class="to-menu" type="button" data-i18n="menu.toMenu">Menu</button></header>
 <div class="searchbox"><label for="search">⌕</label><input id="search" type="search" placeholder="Cari provinsi, kota, kabupaten…" autocomplete="off" aria-label="Cari wilayah"><div id="results"></div></div>
@@ -37,4 +70,4 @@
 <nav class="fieldrail" aria-label="Peralatan penyintas"><button id="pack" aria-label="Buka ransel" title="Ransel (I)"><span aria-hidden="true">▣</span>Ransel</button><button id="journal" aria-expanded="true" aria-label="Catatan misi"><span aria-hidden="true">☷</span>Catatan</button></nav><div class="zoomtools"><button id="nearer" aria-label="Perbesar arena">＋</button><button id="farther" aria-label="Perkecil arena">−</button></div>
 <div class="vitals"><label>Kondisi <meter id="life" min="0" max="100" value="100"></meter><strong id="lifeN">100</strong></label><label>Stamina <meter id="breath" min="0" max="100" value="100"></meter><strong id="breathN">100</strong></label></div>
 <div class="gamefoot"><div class="belt"><b id="stats"></b><div class="hotbar"><button id="more" aria-expanded="false" aria-controls="extraActions">Aksi ▴</button></div><div id="extraActions" hidden><button id="quiet" aria-pressed="false">Mengendap · C</button><button id="run" aria-pressed="false">Lari · Shift</button><button id="call">Teriak · Q</button></div><small class="moves">Ketuk tanah untuk berjalan · Ketuk objek untuk melihat pilihannya</small></div><div class="controls"><button data-key="ArrowUp" aria-label="Maju">↑</button><button data-key="ArrowLeft" aria-label="Kiri">←</button><button data-key="ArrowDown" aria-label="Mundur">↓</button><button data-key="ArrowRight" aria-label="Kanan">→</button></div></div></main>
-<script src="leaflet.js"></script><script src="regions.js"></script><script src="atlas.js"></script><script src="places.js"></script><script src="map.js"></script><script src="arena/audio.js"></script><script src="ui/strings.js"></script><script src="ui/i18n.js"></script><script src="ui/scores.js"></script><script src="ui/menu.js"></script><script src="app.js"></script></body></html>
+<script src="leaflet.js"></script><script src="regions.js"></script><script src="atlas.js"></script><script src="places.js"></script><script src="map.js"></script><script src="arena/audio.js"></script><script src="ui/strings.js"></script><script src="ui/i18n.js"></script><script src="ui/scores.js"></script><script src="ui/profile.js"></script><script src="ui/menu.js"></script><script src="app.js"></script></body></html>

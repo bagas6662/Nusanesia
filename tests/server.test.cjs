@@ -17,6 +17,7 @@ before(async () => {
     'server.cjs': 'secret',
     'arena/core/x.js': 'const x = 1;',
     'assets/a.png': 'png',
+    'assets/clip.mp4': 'mp4',
     'data/items.json': '{}',
     'secret/x.js': 'nope',
   };
@@ -65,4 +66,17 @@ test('rejects folders that are not on the allowlist', async () => {
 
 test('keeps serving root files such as atlas.js', async () => {
   assert.strictEqual((await get('/atlas.js')).status, 200);
+});
+
+test('serves mp4 video with the video/mp4 type', async () => {
+  assert.deepStrictEqual(await get('/assets/clip.mp4'), { status: 200, type: 'video/mp4' });
+});
+
+test('answers a byte range with 206, which iPhone needs to play video', async () => {
+  const res = await fetch(base + '/assets/clip.mp4', { headers: { Range: 'bytes=0-1' } });
+  const body = await res.arrayBuffer();
+  assert.strictEqual(res.status, 206);
+  assert.strictEqual(res.headers.get('content-range'), 'bytes 0-1/3');
+  assert.strictEqual(res.headers.get('accept-ranges'), 'bytes');
+  assert.strictEqual(body.byteLength, 2);
 });

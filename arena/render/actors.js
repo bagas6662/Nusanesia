@@ -1,7 +1,10 @@
-function streetActor(T,scene,type){
+// Type 0 is the survivor and paints the saved look. Zombies (types 1 and 2) keep their own palette.
+function streetActor(T,scene,type,look){
   const infected=type!==0, root=new T.Group(), materials=new Map();
   scene.add(root);
-  const fabric=type===0?'#526857':type===1?'#8a8072':'#636e7d', denim=type===0?'#3e4850':type===1?'#514638':'#514c48',skin=type===0?'#b17e5b':type===1?'#98947c':'#ada28b';
+  const survivor=type===0?look:null;
+  const fabric=survivor?survivor.jacket:type===1?'#8a8072':'#636e7d', denim=type===0?'#3e4850':type===1?'#514638':'#514c48',skin=survivor?survivor.skin:type===1?'#98947c':'#ada28b';
+  const hairColour=survivor?survivor.hairColor:type===2?'#746456':'#342e28', hairStyle=survivor?survivor.hair:'short';
   function joint(parent,x,y,z){const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g;}
   function part(parent,geo,color,x,y,z){
     if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.96,flatShading:true}));
@@ -21,7 +24,9 @@ function streetActor(T,scene,type){
   form(chest,skin,[[.44,.075,.075],[.55,.062,.065]]);
   const head=joint(chest,0,.53,.008);
   form(head,skin,[[0,.072,.075,.035],[.046,.105,.10,.025],[.125,.127,.116],[.217,.116,.108],[.25,.073,.075]]);
-  form(head,type===2?'#746456':'#342e28',[[.167,.128,.112,-.014],[.23,.117,.115,-.01],[.266,.077,.078,-.008]]);
+  if(hairStyle!=='bald')form(head,hairColour,[[.167,.128,.112,-.014],[.23,.117,.115,-.01],[.266,.077,.078,-.008]]);
+  if(hairStyle==='tied')form(head,hairColour,[[.255,.03,.03,-.07],[.285,.042,.04,-.075],[.31,.024,.026,-.07]]);
+  if(hairStyle==='long')form(head,hairColour,[[.2,.115,.085,-.05],[.1,.125,.09,-.065],[0,.12,.085,-.065],[-.05,.105,.08,-.06]]);
   plate(head,skin,0,.103,.112,.045,.061,.043);
   if(infected){
     for(let step=-3;step<=3;step++){
@@ -33,6 +38,9 @@ function streetActor(T,scene,type){
     plate(head,'#b76150',0,.129,.15,.028,.024,.012);
   }
   for(const side of [-1,1]){plate(head,infected?'#564b40':'#47392d',side*.052,.146,.105,.041,.016,.014);plate(head,skin,side*.12,.105,-.008,.025,.052,.038);}
+  // Same colours as the cap and mask in ui/profile.js.
+  if(survivor&&survivor.accessory==='cap'){form(head,'#3b3a33',[[.165,.135,.127,-.012],[.21,.132,.13,-.01],[.245,.117,.116,-.01],[.27,.085,.085,-.01],[.285,.035,.035,-.008]]);plate(head,'#3b3a33',0,.178,.17,.25,.014,.11);}
+  if(survivor&&survivor.accessory==='mask')plate(head,'#c9bfa6',0,.08,.118,.14,.075,.03);
   const legs=[],arms=[];
   for(const side of [-1,1]){
     const hip=joint(hips,side*.105,-.076,0),knee=joint(hip,0,-.43,.012),foot=joint(knee,0,-.36,0);

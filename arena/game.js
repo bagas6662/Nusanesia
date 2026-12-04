@@ -993,6 +993,7 @@ const gameWorld = (() => {
     newOrLoad(spawnKey);
     audio.unlock();
     audio.setWeather(weatherState);
+    renderer.setSurvivor(ArenaProfile.loadProfile(window.localStorage).look);
     renderer.resize();
     running = true;
     last = now();

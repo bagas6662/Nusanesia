@@ -12,6 +12,8 @@
   const RAIN_GAIN = 0.2;
   const NEAR = 6; // metres: sounds this close are at full volume
   const FAR = 30; // metres: sounds this far are silent
+  const SCENES = ['menu', 'city'];
+  const SCENE_FADE = 0.35; // seconds: the time constant of the fade between the menu and the city
 
   // Volume of a sound made dist metres from the player.
   function attenuation(dist) {
@@ -25,16 +27,31 @@
     return base * Math.pow(2, n / 12);
   }
 
+  // Seconds until the next bell in the menu: every 16 to 26 seconds.
+  function menuBellGap(rand) {
+    return 16 + rand() * 10;
+  }
+
+  // Seconds until the next wolf call in the menu: every 50 to 120 seconds.
+  function menuHowlGap(rand) {
+    return 50 + rand() * 70;
+  }
+
   // A stand-in with the same methods, for browsers without Web Audio and for tests.
   function silent() {
     const noop = () => {};
     let muted = false;
+    let scene = 'city';
     return {
       unlock: noop,
       setWeather: noop,
       setTense: noop,
       sfx: noop,
       update: noop,
+      setScene(name) {
+        if (SCENES.includes(name)) scene = name;
+      },
+      scene: () => scene,
       toggleMute: () => (muted = !muted),
       setMuted: (flag) => (muted = Boolean(flag)),
       isMuted: () => muted,
@@ -48,6 +65,8 @@
 
     let ctx = null;
     let master = null;
+    let cityBus = null;
+    let menuBus = null;
     let musicBus = null;
     let sfxBus = null;
     let rainBus = null;
@@ -56,9 +75,12 @@
     let weather = { rain: false, night: false };
     let tense = false;
     let muted = false;
+    let scene = 'city';
     let nextNote = 0;
     let nextThunder = 0;
     let nextBeat = 0;
+    let nextBell = -1;
+    let nextHowl = -1;
 
     function ensure() {
       if (ctx) return true;
@@ -70,15 +92,22 @@
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.9;
       master.connect(ctx.destination);
+      // The city's music and rain share one bus and the menu has its own, so setScene can fade between them.
+      cityBus = ctx.createGain();
+      cityBus.gain.value = scene === 'city' ? 1 : 0;
+      cityBus.connect(master);
+      menuBus = ctx.createGain();
+      menuBus.gain.value = scene === 'menu' ? 1 : 0;
+      menuBus.connect(master);
       sfxBus = ctx.createGain();
       sfxBus.gain.value = SFX_GAIN;
       sfxBus.connect(master);
       musicBus = ctx.createGain();
       musicBus.gain.value = MUSIC_GAIN;
-      musicBus.connect(master);
+      musicBus.connect(cityBus);
       rainBus = ctx.createGain();
       rainBus.gain.value = 0;
-      rainBus.connect(master);
+      rainBus.connect(cityBus);
       // A short echo for the plucked notes.
       delay = ctx.createDelay(1.0);
       delay.delayTime.value = 0.42;
@@ -96,6 +125,7 @@
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       startRain();
       startDrone();
+      startMenu();
       return true;
     }
 
@@ -145,6 +175,86 @@
       out.gain.value = 0.5;
       filter.connect(out);
       out.connect(musicBus);
+    }
+
+    // The menu's bed: wind over noise, and a tritone drone with its upper note a little flat.
+    function startMenu() {
+      const wind = noiseSource(true);
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 700;
+      band.Q.value = 0.6;
+      const swell = ctx.createGain();
+      swell.gain.value = 0.05;
+      const swellLfo = ctx.createOscillator();
+      swellLfo.frequency.value = 0.07;
+      const swellDepth = ctx.createGain();
+      swellDepth.gain.value = 0.03;
+      swellLfo.connect(swellDepth);
+      swellDepth.connect(swell.gain);
+      wind.connect(band);
+      band.connect(swell);
+      swell.connect(menuBus);
+      wind.start();
+      swellLfo.start();
+
+      const pad = ctx.createBiquadFilter();
+      pad.type = 'lowpass';
+      pad.frequency.value = 380;
+      pad.Q.value = 2;
+      const padLfo = ctx.createOscillator();
+      padLfo.frequency.value = 0.035;
+      const padDepth = ctx.createGain();
+      padDepth.gain.value = 140;
+      padLfo.connect(padDepth);
+      padDepth.connect(pad.frequency);
+      for (const [freq, detune] of [[ROOT / 2, 0], [semitones(ROOT / 2, 6), -8]]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = freq;
+        osc.detune.value = detune;
+        osc.connect(pad);
+        osc.start();
+      }
+      const padOut = ctx.createGain();
+      padOut.gain.value = 0.1;
+      pad.connect(padOut);
+      padOut.connect(menuBus);
+      padLfo.start();
+    }
+
+    // A bell: four partials that do not sit on whole multiples, so it rings like metal.
+    function bell(t) {
+      for (const [ratio, peak, dur] of [[1, 0.2, 6], [2.32, 0.08, 4], [4.25, 0.04, 2.5], [6.63, 0.02, 1.5]]) {
+        tone('sine', semitones(ROOT, 12) * ratio, t, dur, peak, menuBus);
+      }
+    }
+
+    // A wolf far off in the snow: a sawtooth glides up and down behind a low-pass, with a shake.
+    function howl(t) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, t);
+      osc.frequency.linearRampToValueAtTime(480, t + 1.6);
+      osc.frequency.linearRampToValueAtTime(330, t + 4.2);
+      const shake = ctx.createOscillator();
+      shake.frequency.value = 5.2;
+      const depth = ctx.createGain();
+      depth.gain.value = 12;
+      shake.connect(depth);
+      depth.connect(osc.frequency);
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 800;
+      const g = ctx.createGain();
+      osc.connect(low);
+      low.connect(g);
+      g.connect(menuBus);
+      envelope(g, t, 1.2, 1.6, 2.4, 0.05);
+      osc.start(t);
+      shake.start(t);
+      osc.stop(t + 5.4);
+      shake.stop(t + 5.4);
     }
 
     // A short envelope on a gain node, starting at time t.
@@ -260,6 +370,21 @@
         tone('sine', 2400, t, 0.3, 0.12, out);
         tone('sine', 3100, t + 0.02, 0.25, 0.1, out);
       },
+      // Menu sounds: a dry tick, a heavy press, a paper page, and an ink stamp.
+      ui_hover(t, out) {
+        burst(t, 0.03, 'highpass', 3000, 1.5, 0.35, out);
+      },
+      ui_press(t, out) {
+        tone('sine', 120, t, 0.16, 0.6, out, 60);
+        burst(t, 0.04, 'bandpass', 1800, 2, 0.4, out);
+      },
+      ui_page(t, out) {
+        burst(t, 0.28, 'bandpass', 1100, 0.9, 0.3, out);
+      },
+      ui_stamp(t, out) {
+        burst(t, 0.12, 'lowpass', 900, 0.8, 0.9, out);
+        tone('sine', 90, t, 0.3, 0.7, out, 45);
+      },
     };
 
     function pluck(t) {
@@ -286,7 +411,7 @@
       const g = ctx.createGain();
       src.connect(low);
       low.connect(g);
-      g.connect(sfxBus);
+      g.connect(cityBus);
       envelope(g, t, 0.25, 0.4, 3.2, 0.8);
       src.start(t, Math.random() * 0.5);
       src.stop(t + 4.0);
@@ -307,6 +432,19 @@
         tense = Boolean(flag);
         if (ctx) musicBus.gain.setTargetAtTime(tense ? MUSIC_GAIN * 1.6 : MUSIC_GAIN, ctx.currentTime, 2);
       },
+      // The menu and the city each have their own sound. setScene fades from one to the other.
+      setScene(name) {
+        if (!SCENES.includes(name)) return;
+        scene = name;
+        // The menu starts its bell and wolf timers again each time it returns.
+        if (name === 'menu') nextBell = -1;
+        if (!ctx) return;
+        cityBus.gain.setTargetAtTime(name === 'city' ? 1 : 0, ctx.currentTime, SCENE_FADE);
+        menuBus.gain.setTargetAtTime(name === 'menu' ? 1 : 0, ctx.currentTime, SCENE_FADE);
+      },
+      scene() {
+        return scene;
+      },
       sfx(name, opts = {}) {
         if (!ctx || muted || !SOUNDS[name]) return;
         const g = ctx.createGain();
@@ -314,10 +452,25 @@
         g.connect(sfxBus);
         SOUNDS[name](ctx.currentTime + 0.01, g);
       },
-      // Called every frame: plucked notes, heartbeat while tense, thunder while it rains.
+      // Called from the arena's frame loop and from the menu's timer: the menu's bell and wolves, or the city's sounds.
       update() {
         if (!ctx || muted || ctx.state !== 'running') return;
         const t = ctx.currentTime;
+        if (scene === 'menu') {
+          if (nextBell < 0) {
+            nextBell = t + 4;
+            nextHowl = t + 25;
+          }
+          if (t >= nextBell) {
+            bell(t + 0.02);
+            nextBell = t + menuBellGap(Math.random);
+          }
+          if (t >= nextHowl) {
+            howl(t + 0.02);
+            nextHowl = t + menuHowlGap(Math.random);
+          }
+          return;
+        }
         if (t >= nextNote) {
           pluck(t + 0.02);
           nextNote = t + (tense ? 1.2 + Math.random() * 1.8 : 2.8 + Math.random() * 3.5);
@@ -351,5 +504,5 @@
     };
   }
 
-  return { createAudio, attenuation };
+  return { createAudio, attenuation, menuBellGap, menuHowlGap };
 });
