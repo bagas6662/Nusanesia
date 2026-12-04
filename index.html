@@ -1,6 +1,33 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#151d20"><link rel="icon" href="data:,"><title>Nusanésia · Peta penyintas</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head><body>
-<main id="atlas"><div id="map" aria-label="Peta Indonesia interaktif"></div>
-<header><b>Nusanésia</b><span>ATLAS PENYINTAS</span><time id="clock"></time></header>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#151d20"><link rel="icon" href="data:,"><title>Nusanésia · Peta penyintas</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/menu.css"></head><body>
+<main id="menu" class="screen menu" aria-label="Menu utama">
+<div class="menu-art" aria-hidden="true"></div><div class="menu-shade" aria-hidden="true"></div>
+<div class="menu-wrap">
+<div class="menu-langs" role="group" aria-label="Bahasa"><button type="button" class="lang" data-lang="id" aria-pressed="false">ID</button><button type="button" class="lang" data-lang="en" aria-pressed="false">EN</button></div>
+<div class="menu-head"><p class="kicker" data-i18n="app.kicker">Nusanésia · Jalan Braga, Bandung</p><h1 class="title" data-i18n="app.title">WABAH SILANG</h1><p class="blurb" data-i18n="app.blurb">Bertahan setelah wabah. Setiap pilihan punya harga.</p></div>
+<nav class="menu-buttons" aria-label="Menu"><button type="button" class="menu-btn primary" id="btnPlay" data-i18n="menu.play">Main</button><button type="button" class="menu-btn" id="btnScores" data-i18n="menu.scores">Papan skor</button><button type="button" class="menu-btn" id="btnGuide" data-i18n="menu.guide">Cara bermain</button></nav>
+<section class="latest" aria-labelledby="latestTitle"><h2 id="latestTitle" data-i18n="menu.latest">Update terbaru</h2><p class="latest-meta" id="latestMeta"></p><ul class="latest-lines" id="latestLines"></ul></section>
+<div class="menu-foot"><button type="button" class="toggle" id="btnSound" aria-pressed="true"><span data-i18n="menu.sound">Suara</span><strong id="soundState">Nyala</strong></button></div>
+</div>
+</main>
+<main id="guide" class="screen page" aria-label="Cara bermain" hidden>
+<div class="page-wrap">
+<div><button type="button" class="back" data-back="menu" data-i18n="menu.back">Kembali</button></div>
+<h1 class="page-title" data-i18n="guide.title">Cara bermain</h1>
+<p class="page-intro" data-i18n="guide.intro">Panduan singkat untuk memulai. Permainanmu tersimpan otomatis di browser ini.</p>
+<ol class="guide-list" id="guideList"></ol>
+</div>
+</main>
+<main id="scores" class="screen page" aria-label="Papan skor" hidden>
+<div class="page-wrap">
+<div><button type="button" class="back" data-back="menu" data-i18n="menu.back">Kembali</button></div>
+<h1 class="page-title" data-i18n="scores.title">Papan skor</h1>
+<p class="page-intro" data-i18n="scores.intro">Waktu bertahan dicatat setiap kali permainanmu berakhir.</p>
+<p class="empty" id="scoresEmpty" data-i18n="scores.empty">Belum ada catatan. Mainkan sampai kamu tidak selamat, lalu catatanmu muncul di sini.</p>
+<table class="board" id="scoresTable" hidden><thead><tr><th data-i18n="scores.rank">No</th><th data-i18n="scores.survivor">Penyintas</th><th data-i18n="scores.time">Waktu bertahan</th><th data-i18n="scores.date">Tanggal</th></tr></thead><tbody id="scoresBody"></tbody></table>
+</div>
+</main>
+<main id="atlas" hidden><div id="map" aria-label="Peta Indonesia interaktif"></div>
+<header><b>Nusanésia</b><span>ATLAS PENYINTAS</span><time id="clock"></time><button id="toMenu" class="to-menu" type="button" data-i18n="menu.toMenu">Menu</button></header>
 <div class="searchbox"><label for="search">⌕</label><input id="search" type="search" placeholder="Cari provinsi, kota, kabupaten…" autocomplete="off" aria-label="Cari wilayah"><div id="results"></div></div>
 <div class="maptools"><button id="plus" aria-label="Perbesar peta">＋</button><button id="minus" aria-label="Perkecil peta">−</button><button id="home" aria-label="Kembali ke peta nasional">⌂</button><button id="locate" aria-label="Ke lokasi terpilih">◎</button></div>
 <section class="panel"><div class="eyebrow">PENEMPATAN PENYINTAS</div><h1>Lokasi awal</h1><div class="selects"><label>Provinsi<select id="province"></select></label><label>Kota / kabupaten<select id="city"></select></label></div><label id="spawnLabel">Titik masuk<select id="spawn"><option value="north">Braga Utara</option><option value="south">Braga Selatan</option><option value="asia">Jalan Asia Afrika</option><option value="sunia">Jalan Suniaraja</option></select></label><p id="info"></p><button id="enter">Masuk kawasan →</button></section>
@@ -9,5 +36,5 @@
 <div class="task"><small>CATATAN PENYINTAS</small><p id="message" role="status"></p><progress id="progress" max="1" hidden aria-label="Kemajuan aksi"></progress></div><aside id="bag" hidden><div class="baghead"><h2>Inventaris penyintas</h2><button id="closeBag" aria-label="Tutup inventaris">×</button></div><h3>Isi ransel</h3><p id="contents"></p><button id="eat">Makan</button> <button id="drink">Minum</button> <button id="dress">Balut luka</button> <button id="rest">Istirahat</button><h3>Perkakas</h3><p id="supplies"></p><button id="build">Pasang papan</button> <button id="unbuild">Lepas papan</button></aside>
 <nav class="fieldrail" aria-label="Peralatan penyintas"><button id="pack" aria-label="Buka ransel" title="Ransel (I)"><span aria-hidden="true">▣</span>Ransel</button><button id="journal" aria-expanded="true" aria-label="Catatan misi"><span aria-hidden="true">☷</span>Catatan</button></nav><div class="zoomtools"><button id="nearer" aria-label="Perbesar arena">＋</button><button id="farther" aria-label="Perkecil arena">−</button></div>
 <div class="vitals"><label>Kondisi <meter id="life" min="0" max="100" value="100"></meter><strong id="lifeN">100</strong></label><label>Stamina <meter id="breath" min="0" max="100" value="100"></meter><strong id="breathN">100</strong></label></div>
-<div class="gamefoot"><div class="belt"><b id="stats"></b><div class="hotbar"><button id="more" aria-expanded="false" aria-controls="extraActions">Aksi ▴</button></div><div id="extraActions" hidden><button id="quiet" aria-pressed="false">Mengendap · C</button><button id="run" aria-pressed="false">Lari · Shift</button><button id="call">Teriak · Q</button></div><small class="moves">Ketuk tanah untuk berjalan · Ketuk objek untuk bertindak · Klik kanan atau tahan untuk menu</small></div><div class="controls"><button data-key="ArrowUp" aria-label="Maju">↑</button><button data-key="ArrowLeft" aria-label="Kiri">←</button><button data-key="ArrowDown" aria-label="Mundur">↓</button><button data-key="ArrowRight" aria-label="Kanan">→</button></div></div></main>
-<script src="leaflet.js"></script><script src="regions.js"></script><script src="atlas.js"></script><script src="places.js"></script><script src="map.js"></script><script src="app.js"></script></body></html>
+<div class="gamefoot"><div class="belt"><b id="stats"></b><div class="hotbar"><button id="more" aria-expanded="false" aria-controls="extraActions">Aksi ▴</button></div><div id="extraActions" hidden><button id="quiet" aria-pressed="false">Mengendap · C</button><button id="run" aria-pressed="false">Lari · Shift</button><button id="call">Teriak · Q</button></div><small class="moves">Ketuk tanah untuk berjalan · Ketuk objek untuk melihat pilihannya</small></div><div class="controls"><button data-key="ArrowUp" aria-label="Maju">↑</button><button data-key="ArrowLeft" aria-label="Kiri">←</button><button data-key="ArrowDown" aria-label="Mundur">↓</button><button data-key="ArrowRight" aria-label="Kanan">→</button></div></div></main>
+<script src="leaflet.js"></script><script src="regions.js"></script><script src="atlas.js"></script><script src="places.js"></script><script src="map.js"></script><script src="arena/audio.js"></script><script src="ui/strings.js"></script><script src="ui/i18n.js"></script><script src="ui/scores.js"></script><script src="ui/menu.js"></script><script src="app.js"></script></body></html>

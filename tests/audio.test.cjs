@@ -14,7 +14,7 @@ test('a sound with no distance is at full volume', () => {
   assert.strictEqual(attenuation(NaN), 1);
 });
 
-test('without Web Audio every method is a harmless no-op', () => {
+test('without Web Audio the sound calls do nothing, but the mute flag still works', () => {
   const a = createAudio({});
   assert.strictEqual(a.available, false);
   a.unlock();
@@ -22,6 +22,6 @@ test('without Web Audio every method is a harmless no-op', () => {
   a.setTense(true);
   a.sfx('footstep', { dist: 2 });
   a.update(0.016);
-  assert.strictEqual(a.toggleMute(), false);
-  assert.strictEqual(a.isMuted(), false);
+  assert.strictEqual(a.toggleMute(), true);
+  assert.strictEqual(a.isMuted(), true);
 });

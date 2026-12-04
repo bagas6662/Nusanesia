@@ -6,6 +6,7 @@ const gameWorld = (() => {
   const MAX_WEIGHT = 15;
   const RANGE = 1.2;
   const SHELTER_RANGE = 2;
+  const DOOR_TAP = 1.2;
   const INFECTED_COUNT = 24;
   const SAVE_EVERY = 10;
   const DIRS = { up: [-1, -1], down: [1, 1], left: [-1, 1], right: [1, -1] };
@@ -93,7 +94,7 @@ const gameWorld = (() => {
     effects = ArenaVfx.createEffects(renderer);
     effects.load(['blood-splat', 'hit-spark', 'dust-puff', 'footstep-puff', 'interact-prompt-pulse', 'loot-beam']);
     hud = ArenaHud.createHud(document, ArenaInventory);
-    audio = ArenaAudio.createAudio(window);
+    audio = window.nusaAudio || ArenaAudio.createAudio(window);
     input = ArenaInput.createInput(window, $('board'), { onTap: tap, onContext: contextAt, onKey: key });
     ArenaInput.bindPad(document, input.keys);
     bindButtons();
@@ -124,6 +125,7 @@ const gameWorld = (() => {
       noiseTimer: 0,
       infected: [],
       deathShown: false,
+      lived: 0,
     };
   }
 
@@ -131,6 +133,7 @@ const gameWorld = (() => {
     const s = freshState('north');
     s.player = { x: saved.player.x, y: saved.player.y, facing: saved.player.facing || 0 };
     s.lastFree = { x: s.player.x, y: s.player.y };
+    s.lived = saved.lived || 0;
     for (const k of ['hunger', 'thirst', 'fatigue', 'health', 'stamina', 'bleeding', 'dead']) {
       if (k in saved.stats) s.stats[k] = saved.stats[k];
     }
@@ -195,6 +198,7 @@ const gameWorld = (() => {
       stats: { hunger: s.hunger, thirst: s.thirst, fatigue: s.fatigue, health: s.health, stamina: s.stamina, bleeding: s.bleeding, dead: s.dead },
       inventory: [...inv.stacks],
       openDoors: [...state.openDoors],
+      lived: state.lived,
       barricades: [...state.barricades],
       searched: [...state.searched],
       missionIndex: state.missions.position(),
@@ -341,18 +345,14 @@ const gameWorld = (() => {
     return null;
   }
 
-  // A left click or a short touch acts on the nearest thing under the pointer, or walks to the ground.
+  // A left click or a short touch opens the options of the nearest thing under the pointer, or walks to the ground.
   function tap(clientX, clientY) {
     if (!running || state.stats.dead) return;
     hideMenu();
     audio.unlock();
     const w = renderer.screenToWorld(clientX, clientY);
     if (!w) return;
-    const targets = targetsNear(w);
-    if (targets.length) {
-      goAndAct(targets[0], targets[0].options[0].run);
-      return;
-    }
+    if (targetsNear(w).length) return contextAt(clientX, clientY);
     walkTo(w, clientX, clientY);
   }
 
@@ -373,23 +373,26 @@ const gameWorld = (() => {
   }
 
   // Things a pointer can act on, nearest first. Each has a title, the point to stand near, how close one must
-  // be to act, and its options. The first option is the default for a left click.
+  // be to act, and its options. The camera looks down along (1, 1), so a tap lands on the ground behind anything
+  // that stands up. Such things are also found one metre further along that diagonal.
   function targetsNear(w) {
+    const lifted = { x: w.x + 1, y: w.y + 1 };
+    const gap = (p) => Math.min(dist(p, w), dist(p, lifted));
     const out = [];
     for (const s of world.segments) {
       if (s.kind !== 'door') continue;
       const mid = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
-      const d = dist(mid, w);
-      if (d <= 1.0) out.push(doorTarget(s, mid, d));
+      const d = gap(mid);
+      if (d <= DOOR_TAP) out.push(doorTarget(s, mid, d));
     }
     for (const h of houses) {
       for (const c of h.containers) {
-        const d = dist(c.pos, w);
+        const d = gap(c.pos);
         if (d <= 1.0) out.push(containerTarget(c, d));
       }
     }
     for (const z of state.infected) {
-      const d = dist(z.pos, w);
+      const d = gap(z.pos);
       if (d <= 1.0) out.push(infectedTarget(z, d));
     }
     const waterD = dist(layout.landmarks.water, w);
@@ -751,6 +754,7 @@ const gameWorld = (() => {
 
   function toggleMute() {
     const muted = audio.toggleMute();
+    if (window.nusaSoundSaved) window.nusaSoundSaved(muted);
     msg(muted ? 'Suara dimatikan.' : 'Suara dinyalakan.');
   }
 
@@ -839,17 +843,31 @@ const gameWorld = (() => {
     if (t > statusUntil && !state.stats.dead) hud.message(missionText());
   }
 
+  // Adds this life to the leaderboard. Called once, when the death notice shows.
+  function recordScore() {
+    if (typeof ArenaScores === 'undefined') return;
+    try {
+      const storage = window.localStorage;
+      const list = ArenaScores.addScore(ArenaScores.loadScores(storage), { seconds: state.lived, at: new Date().toISOString() });
+      ArenaScores.saveScores(storage, list);
+    } catch {
+      // A full or blocked storage must not stop the death notice.
+    }
+  }
+
   function update(dt) {
     if (state.stats.dead) {
       const notice = ArenaStats.deathNotice(state.stats, state.deathShown);
       if (notice) {
         state.deathShown = true;
+        recordScore();
         msg(notice);
         save();
       }
       cancelAction('mati');
       return;
     }
+    state.lived += dt;
     let want = keyDirection();
     if (want) {
       state.path = null;

@@ -28,14 +28,16 @@
   // A stand-in with the same methods, for browsers without Web Audio and for tests.
   function silent() {
     const noop = () => {};
+    let muted = false;
     return {
       unlock: noop,
       setWeather: noop,
       setTense: noop,
       sfx: noop,
       update: noop,
-      toggleMute: () => false,
-      isMuted: () => false,
+      toggleMute: () => (muted = !muted),
+      setMuted: (flag) => (muted = Boolean(flag)),
+      isMuted: () => muted,
       available: false,
     };
   }
@@ -334,6 +336,12 @@
       },
       toggleMute() {
         muted = !muted;
+        if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.2);
+        return muted;
+      },
+      // The menu's sound switch: sets the flag directly, so a saved choice can be applied before any click.
+      setMuted(flag) {
+        muted = Boolean(flag);
         if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.2);
         return muted;
       },

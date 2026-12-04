@@ -12,8 +12,11 @@ const TYPES = {
   '.json': 'application/json',
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
+  '.jpg': 'image/jpeg',
+  '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
 };
-const FOLDERS = ['arena/', 'data/', 'assets/'];
+const FOLDERS = ['arena/', 'data/', 'assets/', 'ui/'];
 
 // Root-relative file for a request path, or null when the request must be refused.
 function resolveRequest(urlPath) {
