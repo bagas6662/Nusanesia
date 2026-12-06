@@ -3,6 +3,9 @@ function streetActor(T,scene,type,look){
   const infected=type!==0, root=new T.Group(), materials=new Map();
   scene.add(root);
   const survivor=type===0?look:null;
+  // Female build: narrower shoulders and head, wider hips, as in the menu avatar.
+  const female=Boolean(survivor&&survivor.gender==='female');
+  const shoulderX=female?.19:.228, hipX=female?.116:.105;
   const fabric=survivor?survivor.jacket:type===1?'#8a8072':'#636e7d', denim=type===0?'#3e4850':type===1?'#514638':'#514c48',skin=survivor?survivor.skin:type===1?'#98947c':'#ada28b';
   const hairColour=survivor?survivor.hairColor:type===2?'#746456':'#342e28', hairStyle=survivor?survivor.hair:'short';
   function joint(parent,x,y,z){const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g;}
@@ -19,10 +22,12 @@ function streetActor(T,scene,type,look){
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();return part(parent,geo,color,x,y,z);
   }
   const hips=joint(root,0,.96,0),chest=joint(hips,0,.04,0);
-  form(hips,denim,[[-.16,.177,.122],[.02,.196,.14],[.1,.17,.125]]);
-  form(chest,fabric,[[0,.168,.127],[.12,.182,.139],[.32,.233,.157],[.424,.222,.13],[.48,.102,.088]]);
+  const pelvis=form(hips,denim,[[-.16,.177,.122],[.02,.196,.14],[.1,.17,.125]]);
+  const torso=form(chest,fabric,[[0,.168,.127],[.12,.182,.139],[.32,.233,.157],[.424,.222,.13],[.48,.102,.088]]);
+  if(female){pelvis.scale.x=1.14;torso.scale.x=.8;}
   form(chest,skin,[[.44,.075,.075],[.55,.062,.065]]);
   const head=joint(chest,0,.53,.008);
+  if(female)head.scale.setScalar(.94);
   form(head,skin,[[0,.072,.075,.035],[.046,.105,.10,.025],[.125,.127,.116],[.217,.116,.108],[.25,.073,.075]]);
   if(hairStyle!=='bald')form(head,hairColour,[[.167,.128,.112,-.014],[.23,.117,.115,-.01],[.266,.077,.078,-.008]]);
   if(hairStyle==='tied')form(head,hairColour,[[.255,.03,.03,-.07],[.285,.042,.04,-.075],[.31,.024,.026,-.07]]);
@@ -43,12 +48,12 @@ function streetActor(T,scene,type,look){
   if(survivor&&survivor.accessory==='mask')plate(head,'#c9bfa6',0,.08,.118,.14,.075,.03);
   const legs=[],arms=[];
   for(const side of [-1,1]){
-    const hip=joint(hips,side*.105,-.076,0),knee=joint(hip,0,-.43,.012),foot=joint(knee,0,-.36,0);
+    const hip=joint(hips,side*hipX,-.076,0),knee=joint(hip,0,-.43,.012),foot=joint(knee,0,-.36,0);
     form(hip,denim,[[-.45,.076,.084],[-.26,.095,.107],[-.07,.107,.121],[0,.094,.10]]);
     form(knee,denim,[[-.35,.066,.073],[-.17,.085,.089],[-.03,.079,.083]]);
     form(foot,'#40392e',[[-.071,.08,.15,.046],[-.022,.087,.148,.043],[.052,.072,.08,-.008]]);
     plate(foot,'#282824',0,-.065,.053,.16,.025,.263);
-    const shoulder=joint(chest,side*.228,.368,0),elbow=joint(shoulder,side*.018,-.272,.013);
+    const shoulder=joint(chest,side*shoulderX,.368,0),elbow=joint(shoulder,side*.018,-.272,.013);
     form(shoulder,fabric,[[-.254,.067,.071],[-.12,.083,.093],[.024,.074,.074]]);
     form(elbow,type===2?fabric:skin,[[-.238,.040,.046],[-.095,.063,.063],[.018,.063,.064]]);
     form(elbow,skin,[[-.317,.038,.038,.013],[-.266,.049,.047,.016],[-.222,.037,.037]]);

@@ -10,6 +10,7 @@
   const PROFILE = window.ArenaProfile;
   // The look choices, one row of buttons per part of the look, in the order the page shows them.
   const CHOICE_GROUPS = [
+    { id: 'genderChoices', key: 'gender', values: PROFILE.GENDERS, label: (v) => I.t(strings, lang, `character.gender.${v}`) },
     { id: 'hairChoices', key: 'hair', values: PROFILE.HAIR_STYLES, label: (v) => I.t(strings, lang, `character.hair.${v}`) },
     { id: 'hairColorChoices', key: 'hairColor', values: PROFILE.HAIR_COLORS, swatch: true },
     { id: 'skinChoices', key: 'skin', values: PROFILE.SKIN_TONES, swatch: true },
@@ -24,6 +25,8 @@
   let autoName = null;
   // The last reading of the link box, kept so its message can be shown again in the other language.
   let socialState = { status: 'empty' };
+  // Where the character form goes when saved: the map after Play, the menu after Edit profile.
+  let afterCharacter = 'atlas';
 
   // One sound source for the menu and the arena, so the sound switch applies to both.
   const audio = window.ArenaAudio ? window.ArenaAudio.createAudio(window) : null;
@@ -224,7 +227,11 @@
     renderMenuProfile();
   }
 
-  function openCharacter() {
+  function openCharacter(next = 'atlas') {
+    afterCharacter = next;
+    const submit = $('characterSubmit');
+    submit.dataset.i18n = next === 'menu' ? 'character.save' : 'character.next';
+    submit.textContent = I.t(strings, lang, submit.dataset.i18n);
     const social = profile.social;
     $('nameInput').value = profile.name;
     $('socialInput').value = PROFILE.profileUrl(social) || '';
@@ -246,7 +253,8 @@
     profile.name = PROFILE.cleanName($('nameInput').value);
     saveProfile();
     renderMenuProfile();
-    showAtlas();
+    if (afterCharacter === 'menu') show('menu');
+    else showAtlas();
   }
 
   // The profile page: the avatar, the name, and a link for the social profile the player gave.
@@ -343,7 +351,7 @@
     }
     $('btnPlay').addEventListener('click', () => openCharacter());
     $('btnProfile').addEventListener('click', () => openProfile());
-    $('btnEditProfile').addEventListener('click', () => openCharacter());
+    $('btnEditProfile').addEventListener('click', () => openCharacter('menu'));
     $('nameInput').addEventListener('input', onNameInput);
     $('socialInput').addEventListener('input', onSocialInput);
     $('characterForm').addEventListener('submit', onCharacterSubmit);

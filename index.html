@@ -36,13 +36,13 @@
 <div class="create-fields">
 <div class="field"><label for="nameInput" data-i18n="character.name">Nama</label><input id="nameInput" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="nameHint"><p class="hint" id="nameHint" data-i18n="character.nameHint">Maksimal 16 karakter. Kalau kosong, namamu jadi Penyintas.</p></div>
 <div class="field"><label for="socialInput" data-i18n="character.social">Link profil Instagram atau TikTok</label><input id="socialInput" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="socialHint socialStatus"><p class="hint" id="socialHint" data-i18n="character.socialHint">Tempel link profil, misalnya instagram.com/nama atau tiktok.com/@nama. Boleh dikosongkan.</p><p class="status" id="socialStatus" role="status" aria-live="polite"></p></div>
-<fieldset class="choice-group"><legend data-i18n="character.look.hair">Model rambut</legend><div class="choices" id="hairChoices"></div></fieldset>
+<fieldset class="choice-group"><legend data-i18n="character.look.gender">Jenis kelamin</legend><div class="choices" id="genderChoices"></div></fieldset><fieldset class="choice-group"><legend data-i18n="character.look.hair">Model rambut</legend><div class="choices" id="hairChoices"></div></fieldset>
 <fieldset class="choice-group"><legend data-i18n="character.look.hairColor">Warna rambut</legend><div class="choices" id="hairColorChoices"></div></fieldset>
 <fieldset class="choice-group"><legend data-i18n="character.look.skin">Warna kulit</legend><div class="choices" id="skinChoices"></div></fieldset>
 <fieldset class="choice-group"><legend data-i18n="character.look.jacket">Warna jaket</legend><div class="choices" id="jacketChoices"></div></fieldset>
 <fieldset class="choice-group"><legend data-i18n="character.look.accessory">Aksesori</legend><div class="choices" id="accessoryChoices"></div></fieldset>
 <p class="status" id="formStatus" role="alert"></p>
-<button type="submit" class="menu-btn primary" data-i18n="character.next">Lanjut ke peta</button>
+<button type="submit" class="menu-btn primary" id="characterSubmit" data-i18n="character.next">Lanjut ke peta</button>
 </div>
 </form>
 </div>

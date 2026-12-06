@@ -73,3 +73,11 @@ test('zombies keep their own colours and need no look', () => {
   assert.ok(colours.has(hex('#8a8072')));
   assert.ok(!colours.has(hex(LOOK.jacket)));
 });
+
+test('a female survivor has narrower shoulders, a smaller head and wider hips', () => {
+  const male = streetActor(T, new T.Scene(), 0, LOOK);
+  const female = streetActor(T, new T.Scene(), 0, { ...LOOK, gender: 'female' });
+  assert.ok(Math.abs(female.arms[1].shoulder.position.x) < Math.abs(male.arms[1].shoulder.position.x), 'shoulders');
+  assert.ok(female.head.scale.x < male.head.scale.x, 'head');
+  assert.ok(Math.abs(female.legs[1].hip.position.x) > Math.abs(male.legs[1].hip.position.x), 'hips');
+});

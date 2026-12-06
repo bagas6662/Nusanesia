@@ -146,3 +146,14 @@ test('each hair style draws a different avatar', () => {
   const drawn = P.HAIR_STYLES.map((hair) => P.avatarSvg({ ...P.DEFAULT_LOOK, hair }));
   assert.strictEqual(new Set(drawn).size, P.HAIR_STYLES.length);
 });
+
+// Gender has two choices, and each draws its own picture: a woman's narrower shoulders and lips, a man's beard.
+test('a woman and a man are drawn differently, and an unknown gender falls back to male', () => {
+  assert.deepStrictEqual(P.GENDERS, ['male', 'female']);
+  assert.strictEqual(P.normalizeLook({ gender: 'other' }).gender, 'male');
+  const female = P.avatarSvg({ ...P.DEFAULT_LOOK, gender: 'female' });
+  const male = P.avatarSvg(P.DEFAULT_LOOK);
+  assert.ok(female.includes('scale(0.8 1)') && female.includes('#b5524a'), 'woman');
+  assert.ok(!female.includes('M68,104 L68,118'), 'a woman has no beard');
+  assert.ok(male.includes('scale(1.06 1)') && male.includes('M68,104 L68,118'), 'man');
+});
