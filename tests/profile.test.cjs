@@ -126,34 +126,54 @@ test('a profile is saved and loaded back, and broken saved data loads as a new p
   assert.deepStrictEqual(P.loadProfile(storage), P.normalizeProfile(null));
 });
 
-// The avatar is drawn only from the palette, so the picture never shows an unfilled value.
-test('the avatar is drawn in the chosen colours and never shows an unfilled value', () => {
-  const svg = P.avatarSvg({
-    ...P.DEFAULT_LOOK,
-    skin: P.SKIN_TONES[4],
-    hairColor: P.HAIR_COLORS[3],
-    jacket: P.JACKETS[2],
-  });
-  assert.ok(svg.startsWith('<svg'));
-  for (const colour of [P.SKIN_TONES[4], P.HAIR_COLORS[3], P.JACKETS[2]]) {
-    assert.ok(svg.includes(colour), colour);
-  }
-  assert.ok(!/undefined|NaN/.test(svg));
-  assert.ok(!/undefined|NaN/.test(P.avatarSvg({ hair: 'mohawk' })));
-});
-
-test('each hair style draws a different avatar', () => {
-  const drawn = P.HAIR_STYLES.map((hair) => P.avatarSvg({ ...P.DEFAULT_LOOK, hair }));
-  assert.strictEqual(new Set(drawn).size, P.HAIR_STYLES.length);
-});
-
-// Gender has two choices, and each draws its own picture: a woman's narrower shoulders and lips, a man's beard.
-test('a woman and a man are drawn differently, and an unknown gender falls back to male', () => {
+// Gender has two choices, and an unknown value falls back to male.
+test('gender has two choices, and an unknown gender falls back to male', () => {
   assert.deepStrictEqual(P.GENDERS, ['male', 'female']);
   assert.strictEqual(P.normalizeLook({ gender: 'other' }).gender, 'male');
-  const female = P.avatarSvg({ ...P.DEFAULT_LOOK, gender: 'female' });
-  const male = P.avatarSvg(P.DEFAULT_LOOK);
-  assert.ok(female.includes('scale(0.8 1)') && female.includes('#b5524a'), 'woman');
-  assert.ok(!female.includes('M68,104 L68,118'), 'a woman has no beard');
-  assert.ok(male.includes('scale(1.06 1)') && male.includes('M68,104 L68,118'), 'man');
+  assert.strictEqual(P.normalizeLook({ gender: 'female' }).gender, 'female');
+});
+
+test('a save from before gender existed loads as male, with the rest of its look kept', () => {
+  const old = { skin: P.SKIN_TONES[2], hair: 'long', hairColor: P.HAIR_COLORS[3], jacket: P.JACKETS[1], accessory: 'mask' };
+  assert.deepStrictEqual(P.normalizeLook(old), { gender: 'male', top: P.DEFAULT_LOOK.top, ...old });
+});
+
+// The clothing style has six choices, and an unknown one falls back to the cardigan.
+test('the clothing style has six choices, and an unknown one falls back to the cardigan', () => {
+  assert.deepStrictEqual(P.TOPS, ['cardigan', 'buttoned', 'polo', 'longsleeve', 'chainmail', 'leather']);
+  assert.strictEqual(P.DEFAULT_LOOK.top, 'cardigan');
+  for (const top of P.TOPS) assert.strictEqual(P.normalizeLook({ top }).top, top);
+  assert.strictEqual(P.normalizeLook({ top: 'hoodie' }).top, 'cardigan');
+  assert.strictEqual(P.normalizeLook({ top: 'constructor' }).top, 'cardigan');
+});
+
+// The game cannot check an Instagram follow, so the player confirms it. The confirmation stays until it is unticked.
+test('the follow confirmation is kept until it is unticked, and another account does not count', () => {
+  const store = new Map();
+  const storage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  assert.strictEqual(P.FOLLOW_ACCOUNT, 'wabahsilang');
+  assert.strictEqual(P.FOLLOW_URL, 'https://www.instagram.com/wabahsilang/');
+  assert.strictEqual(P.loadFollow(storage), false);
+  P.saveFollow(storage, true);
+  assert.strictEqual(P.loadFollow(storage), true);
+  store.set(P.FOLLOW_STORAGE_KEY, 'someone-else');
+  assert.strictEqual(P.loadFollow(storage), false);
+  P.saveFollow(storage, true);
+  P.saveFollow(storage, false);
+  assert.strictEqual(P.loadFollow(storage), false);
+  assert.strictEqual(store.has(P.FOLLOW_STORAGE_KEY), false);
+});
+
+test('a browser that refuses storage counts as not followed, and does not throw', () => {
+  const refusing = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+    removeItem: () => { throw new Error('denied'); },
+  };
+  assert.strictEqual(P.loadFollow(refusing), false);
+  assert.doesNotThrow(() => P.saveFollow(refusing, true));
 });

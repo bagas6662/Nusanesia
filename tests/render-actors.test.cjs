@@ -1,83 +1,128 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const T = require('../three.min.js');
-const { streetActor, animateStreetActor } = require('../arena/render/actors.js');
-const { DEFAULT_LOOK } = require('../ui/profile.js');
+const {
+  METRES_PER_PIXEL,
+  streetActor,
+  animateStreetActor,
+  tintActor,
+  poseOf,
+  fitSprite,
+} = require('../arena/render/actors.js');
 
-const STILL = { x: 0, y: 0, sneaking: false, stun: 0, target: false, memory: 0 };
-const LOOK = { skin: '#6b4129', hair: 'long', hairColor: '#c9a35e', jacket: '#2f3f57', accessory: 'none' };
+const SURVIVOR = 'survivor/punk_biker';
+const ZOMBIE = 'infected/brute';
+const LOOK = { gender: 'male', hair: 'short', accessory: 'none', skin: '#6b4129', hairColor: '#c9a35e' };
+// Unit directions on the ground as game (x, y), where game y is the arena's z.
+const EAST = [Math.SQRT1_2, -Math.SQRT1_2]; // right on screen
+const SOUTH = [Math.SQRT1_2, Math.SQRT1_2]; // towards the camera
+const NORTH = [-Math.SQRT1_2, -Math.SQRT1_2];
+const WEST = [-Math.SQRT1_2, Math.SQRT1_2];
 
-// The colours a figure paints with, as hex strings: the colours a viewer sees.
-function paints(scene) {
-  const hexes = new Set();
-  scene.traverse((o) => {
-    if (o.isMesh) hexes.add(o.material.color.getHexString());
-  });
-  return hexes;
+// Walks a figure in one direction, 5 cm per frame, and returns the pose of its last frame.
+function walk(h, [ux, uy], metres) {
+  if (!h.last) poseOf(h, { x: 0, y: 0 }, 16);
+  const { x, y } = h.last;
+  let pose = null;
+  for (let i = 1; i <= Math.round(metres / 0.05); i++) {
+    pose = poseOf(h, { x: x + ux * 0.05 * i, y: y + uy * 0.05 * i }, 16);
+  }
+  return pose;
 }
-const hex = (value) => new T.Color(value).getHexString();
 
-function survivor(look) {
+test('a figure is one sprite under its root, hidden until its sheet has loaded', () => {
   const scene = new T.Scene();
-  streetActor(T, scene, 0, look);
-  return paints(scene);
-}
-
-test('a figure has two legs, two arms and one root in the scene', () => {
-  const scene = new T.Scene();
-  const h = streetActor(T, scene, 0, DEFAULT_LOOK);
-  assert.strictEqual(h.legs.length, 2);
-  assert.strictEqual(h.arms.length, 2);
+  const h = streetActor(T, scene, SURVIVOR, LOOK);
+  assert.ok(h.sprite.isSprite);
+  assert.strictEqual(h.sprite.visible, false);
+  assert.ok(h.root.children.includes(h.sprite));
   assert.ok(scene.children.includes(h.root));
 });
 
-test('crouching lowers the hips', () => {
-  const scene = new T.Scene();
-  const standing = streetActor(T, scene, 0, DEFAULT_LOOK);
-  const crouching = streetActor(T, scene, 0, DEFAULT_LOOK);
-  for (let i = 0; i < 60; i++) {
-    animateStreetActor(standing, STILL, 16, i * 16, false, false);
-    animateStreetActor(crouching, { ...STILL, sneaking: true }, 16, i * 16, false, false);
-  }
-  assert.ok(
-    crouching.hips.position.y < standing.hips.position.y - 0.1,
-    `${crouching.hips.position.y} vs ${standing.hips.position.y}`,
-  );
+test('the sprite is sized from its cells, with the feet on the anchor point', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  fitSprite(h, { w: 84, h: 137, pad: 2, pivot: [42, 129] });
+  assert.ok(Math.abs(h.sprite.scale.x - 84 * METRES_PER_PIXEL) < 1e-9);
+  assert.ok(Math.abs(h.sprite.scale.y - 137 * METRES_PER_PIXEL) < 1e-9);
+  assert.strictEqual(h.sprite.center.x, 0.5);
+  assert.ok(Math.abs(h.sprite.center.y - (1 - 129 / 137)) < 1e-9);
 });
 
-test('the survivor paints the saved skin, jacket and hair colours', () => {
-  const colours = survivor(LOOK);
-  assert.ok(colours.has(hex(LOOK.skin)), 'skin');
-  assert.ok(colours.has(hex(LOOK.jacket)), 'jacket');
-  assert.ok(colours.has(hex(LOOK.hairColor)), 'hair');
+test('a layout with its own metres per pixel is sized with it', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  fitSprite(h, { w: 128, h: 128, pad: 2, pivot: [64, 126], mpp: 0.022 });
+  assert.ok(Math.abs(h.sprite.scale.y - 128 * 0.022) < 1e-9);
+  assert.ok(Math.abs(h.height - 128 * 0.022) < 1e-9);
+  assert.ok(Math.abs(h.sprite.center.y - (1 - 126 / 128)) < 1e-9);
 });
 
-test('every hair style but bald is painted in the saved hair colour', () => {
-  for (const hair of ['short', 'tied', 'long']) {
-    assert.ok(survivor({ ...LOOK, hair }).has(hex(LOOK.hairColor)), hair);
-  }
-  assert.ok(!survivor({ ...LOOK, hair: 'bald' }).has(hex(LOOK.hairColor)), 'bald');
+test('a figure walking to the right of the screen faces east', () => {
+  assert.strictEqual(walk(streetActor(T, new T.Scene(), SURVIVOR, LOOK), EAST, 0.4).dir, 1);
 });
 
-test('a cap and a mask appear only when chosen', () => {
-  assert.ok(!survivor({ ...LOOK, accessory: 'none' }).has(hex('#3b3a33')), 'none has no cap');
-  assert.ok(survivor({ ...LOOK, accessory: 'cap' }).has(hex('#3b3a33')), 'cap');
-  assert.ok(!survivor({ ...LOOK, accessory: 'none' }).has(hex('#c9bfa6')), 'none has no mask');
-  assert.ok(survivor({ ...LOOK, accessory: 'mask' }).has(hex('#c9bfa6')), 'mask');
+test('walking away from the camera faces north, and turning back faces south', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  assert.strictEqual(walk(h, NORTH, 0.4).dir, 2);
+  assert.strictEqual(walk(h, SOUTH, 0.4).dir, 0);
 });
 
-test('zombies keep their own colours and need no look', () => {
-  const scene = new T.Scene();
-  streetActor(T, scene, 1);
-  const colours = paints(scene);
-  assert.ok(colours.has(hex('#8a8072')));
-  assert.ok(!colours.has(hex(LOOK.jacket)));
+test('a figure walking to the left of the screen faces west', () => {
+  assert.strictEqual(walk(streetActor(T, new T.Scene(), SURVIVOR, LOOK), WEST, 0.4).dir, 3);
 });
 
-test('a female survivor has narrower shoulders, a smaller head and wider hips', () => {
-  const male = streetActor(T, new T.Scene(), 0, LOOK);
-  const female = streetActor(T, new T.Scene(), 0, { ...LOOK, gender: 'female' });
-  assert.ok(Math.abs(female.arms[1].shoulder.position.x) < Math.abs(male.arms[1].shoulder.position.x), 'shoulders');
-  assert.ok(female.head.scale.x < male.head.scale.x, 'head');
-  assert.ok(Math.abs(female.legs[1].hip.position.x) > Math.abs(male.legs[1].hip.position.x), 'hips');
+test('the walk cycle moves through the frames with the distance walked', () => {
+  // 0.8 m is about 0.6 of a 1.3 m stride, which is frame 7 of 12.
+  assert.strictEqual(walk(streetActor(T, new T.Scene(), SURVIVOR, LOOK), EAST, 0.8).frame, 7);
+});
+
+test('the walk cycle uses the frame count of the sheet it shows', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  h.sheet = { layout: { frames: 9 } };
+  // 0.8 m is about 0.6 of a cycle, which is frame 5 of 9.
+  assert.strictEqual(walk(h, EAST, 0.8).frame, 5);
+});
+
+test('a figure that stops comes to rest on frame 0 and keeps its facing', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  assert.strictEqual(walk(h, EAST, 0.8).frame, 7);
+  let pose = null;
+  for (let i = 0; i < 90; i++) pose = poseOf(h, h.last, 16);
+  assert.strictEqual(pose.frame, 0);
+  assert.strictEqual(pose.dir, 1);
+});
+
+test('a jump of more than a metre in one frame does not move the walk', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  poseOf(h, { x: 0, y: 0 }, 16);
+  poseOf(h, { x: 5, y: 0 }, 16);
+  assert.strictEqual(h.cycle, 0);
+});
+
+test('crouching squashes the figure, and standing up restores it', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  assert.strictEqual(poseOf(h, { x: 0, y: 0, sneaking: true }, 16).squash, 0.8);
+  assert.strictEqual(poseOf(h, { x: 0, y: 0 }, 16).squash, 1);
+});
+
+test('only zombies stagger when stunned', () => {
+  const zombie = streetActor(T, new T.Scene(), ZOMBIE, null);
+  const survivor = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  assert.strictEqual(poseOf(zombie, { x: 0, y: 0, stun: 1 }, 16).stunned, true);
+  assert.strictEqual(poseOf(survivor, { x: 0, y: 0, stun: 1 }, 16).stunned, false);
+});
+
+test('tinting dims the figure, and a stunned figure keeps the tint but loses green and blue', () => {
+  const h = streetActor(T, new T.Scene(), ZOMBIE, null);
+  tintActor(h, 0x808080);
+  assert.ok(h.tint.r < 0.5);
+  assert.strictEqual(h.stunTint.r, h.tint.r);
+  assert.ok(h.stunTint.g < h.tint.g);
+  assert.ok(h.stunTint.b < h.tint.b);
+});
+
+test('animating before the sheet has loaded keeps the sprite hidden', () => {
+  const h = streetActor(T, new T.Scene(), SURVIVOR, LOOK);
+  animateStreetActor(h, { x: 1, y: 2 }, 16, 0);
+  assert.strictEqual(h.sprite.visible, false);
+  assert.deepStrictEqual(h.root.position.toArray(), [1, 0, 2]);
 });

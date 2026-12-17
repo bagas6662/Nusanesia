@@ -53,3 +53,13 @@ test('a save with bad values gives ok false, so the game never starts from NaN',
     assert.strictEqual(parseSave(JSON.stringify({ v: 1, ...s })).ok, false, JSON.stringify(s).slice(0, 80));
   }
 });
+
+test('the city is optional, so a save from before the map still loads', () => {
+  assert.strictEqual(parseSave(serialize(state)).ok, true);
+  assert.strictEqual(parseSave(serialize({ ...state, province: '32', city: 'Kota Bandung' })).ok, true);
+});
+
+test('a city or province that is not text gives ok false', () => {
+  assert.strictEqual(parseSave(JSON.stringify({ v: 1, ...state, city: 7 })).ok, false);
+  assert.strictEqual(parseSave(JSON.stringify({ v: 1, ...state, province: null })).ok, false);
+});

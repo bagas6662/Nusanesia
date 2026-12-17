@@ -15,7 +15,10 @@
       "entries": [
         { "id": "perban", "weight": 2, "min": 1, "max": 1 },
         { "id": "kaos", "weight": 3, "min": 1, "max": 1 },
-        { "id": "air", "weight": 1, "min": 1, "max": 1 }
+        { "id": "air", "weight": 1, "min": 1, "max": 1 },
+        { "id": "baju_cardigan", "weight": 0.5, "min": 1, "max": 1 },
+        { "id": "baju_kancing", "weight": 0.5, "min": 1, "max": 1 },
+        { "id": "baju_lengan", "weight": 0.5, "min": 1, "max": 1 }
       ]
     },
     "toko": {
@@ -24,7 +27,8 @@
         { "id": "bekal", "weight": 3, "min": 1, "max": 3 },
         { "id": "air", "weight": 2, "min": 1, "max": 2 },
         { "id": "kunci_sedan", "weight": 1, "min": 1, "max": 1 },
-        { "id": "perban", "weight": 1, "min": 1, "max": 1 }
+        { "id": "perban", "weight": 1, "min": 1, "max": 1 },
+        { "id": "baju_polo", "weight": 0.5, "min": 1, "max": 1 }
       ]
     },
     "gudang": {
@@ -32,7 +36,9 @@
       "entries": [
         { "id": "papan", "weight": 2, "min": 1, "max": 2 },
         { "id": "paku", "weight": 3, "min": 2, "max": 6 },
-        { "id": "palu", "weight": 1, "min": 1, "max": 1 }
+        { "id": "palu", "weight": 1, "min": 1, "max": 1 },
+        { "id": "baju_rantai", "weight": 0.25, "min": 1, "max": 1 },
+        { "id": "baju_kulit", "weight": 0.25, "min": 1, "max": 1 }
       ]
     }
   }

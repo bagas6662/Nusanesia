@@ -33,6 +33,17 @@
 #bag{top:84px;bottom:auto;left:auto;right:65px;width:min(320px,calc(100vw - 30px));max-height:65dvh;overflow:auto;background:#252a27f5;padding:0 12px 12px;box-shadow:0 7px 22px #1117}
 .baghead{display:flex;align-items:center;justify-content:space-between;background:#393d37;margin:0 -12px 9px;padding:3px 4px 3px 12px;border-bottom:1px solid #77786b}
 #bag h2,#bag h3{font-family:"Segoe UI",sans-serif;font-weight:600}#bag h2{font-size:16px}#bag h3{font-size:13px;color:#decda7}#bag button{min-height:40px}#closeBag{width:42px;font-size:20px}
+#bag .items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;margin:6px 0 10px;padding:0}
+#bag .items li{display:grid;justify-items:center;gap:3px;min-width:0;padding:8px 4px 7px;background:#1c201d;border:1px solid #77786b}
+#bag .items img{width:64px;height:64px;image-rendering:pixelated}
+#bag .items .empty img{opacity:.35}
+#bag .item-name{color:#f1ead8;font-size:13px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+#bag .item-qty{color:#decda7;font-size:13px}
+#bag .items button{display:grid;justify-items:center;gap:3px;width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+#bag .items button:disabled{cursor:default;opacity:.45}
+#bag .items button:focus-visible{outline:2px solid #deb675;outline-offset:3px}
+#bag .item-wear{color:#decda7;font-size:13px}
+#wound{color:#decda7;font-size:13px}
 @media(max-width:640px){.gamebar{padding:6px;gap:4px}.gamebar>div:first-child{padding:5px 6px}.gamebar>div:nth-child(2){max-width:132px}#weather{font-size:9px}.task{left:6px;top:88px;max-width:170px;padding:5px 7px}.task p{font-size:11px}.zoomtools{right:6px;top:105px}.gamefoot{padding:5px 6px calc(6px + env(safe-area-inset-bottom));display:block}.gamefoot .hotbar{display:flex;flex-wrap:nowrap;margin:3px 0;gap:3px}.hotbar button{flex:1;font-size:12px;min-width:0}.vitals{left:6px;bottom:110px}.gamefoot .controls{position:absolute;right:6px;bottom:100%;grid-template-columns:repeat(3,44px)}.controls button{min-height:44px}.driving .vitals{display:none}#bag{top:17%;left:6px;right:auto;max-height:55dvh}#game .moves{font-size:11px}#extraActions{bottom:102%}.driving .moves{visibility:hidden}}
 @media(max-height:490px){.task{max-width:175px;top:61px}.vitals{left:auto;right:8px;bottom:9px}.gamebar>div:nth-child(2){max-width:230px}#bag{top:55px;max-height:72dvh}.zoomtools{top:80px}.gamefoot{right:120px}}
 #watch{white-space:nowrap}.gamebar>div:nth-child(2){min-width:120px}.gamebar #weather{font:11px/1.4 "Segoe UI",sans-serif;text-align:center}.gamefoot .controls[hidden]{display:none}.gamebar #back{min-width:50px}
@@ -41,3 +52,6 @@
 .vitals{left:auto;right:10px;bottom:120px}.gamefoot .hotbar{gap:3px}.hotbar button{min-width:72px}.gamebar>div:first-child{border-left:2px solid #ad9870}
 @media(max-width:640px){.fieldrail{left:5px;top:39%}.fieldrail button{width:46px;min-height:45px}.vitals{left:auto;right:6px;bottom:100px}.hotbar button{min-width:52px}}
 @media(max-height:490px){.fieldrail{top:auto;bottom:85px;left:8px;display:flex}.vitals{bottom:8px}.task{max-height:88px;overflow:auto}}
+.pile-guide{display:flex;align-items:center;gap:6px;margin-top:6px}
+.pile-guide[hidden]{display:none}
+#pileArrow{width:16px;height:16px;flex:none;color:#e9d7a6;transition:transform .15s linear}

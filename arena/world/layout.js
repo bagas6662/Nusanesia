@@ -12,6 +12,7 @@
     sunia: { x: 117, y: -69 },
   };
   const LANDMARKS = { shelter: { x: 212, y: 71 }, water: { x: 226, y: 111 }, tokoLotId: 41 };
+  const NAMES = { street: 'Jalan Braga', shop: 'Toko Braga', shelter: 'Pos Braga' };
 
   function toPoints(list) {
     return list.map(([x, y]) => ({ x, y }));
@@ -45,6 +46,8 @@
     const margin = 20;
     return {
       unitMeters: UNIT_METERS,
+      title: NAMES.street,
+      names: NAMES,
       roads,
       lots,
       background,
@@ -54,5 +57,5 @@
     };
   }
 
-  return { UNIT_METERS, SPAWNS, LANDMARKS, buildLayout };
+  return { UNIT_METERS, SPAWNS, LANDMARKS, NAMES, buildLayout };
 });

@@ -1,0 +1,2 @@
+# City maps copied from the OSM extract by tools/osm/publish-kota.cjs. Large, so they stay out of git.
+data/kota/

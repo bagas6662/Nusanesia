@@ -28,7 +28,7 @@
   const RAIN_TOP = 14;
   const SHAKE_TIME = 0.3;
   const SHAKE_AMOUNT = 0.35;
-  const ACTOR_SCALE = 1.2; // figures are a little larger than life, so they read at this zoom
+  const SHADOW_SIZE = 1.2; // metres across: the soft shadow under each figure
   const ZERO = [0, 0, 0];
 
   // Metres one texture tile covers, per surface. prop uses vertex colours, so its size does not matter.
@@ -64,10 +64,11 @@
   // Multiplies the texture colour. Background roads are darker than the streets in the arena.
   const TINT = { roadBack: 0x9d9892, roofGrey: 0xa9b2b3, roofBrown: 0xd2b59a };
   const ROOF_VARIANTS = ['roof', 'roofGrey', 'roofBrown'];
+  // figure: the sprites are unlit, so each mood dims them here.
   const MOOD = {
-    day: { bg: 0x9fb4ae, hemi: 0.85, sun: 1.15 },
-    rain: { bg: 0x7d8d8f, hemi: 0.85, sun: 0.85 },
-    night: { bg: 0x1c2430, hemi: 0.5, sun: 0.25 },
+    day: { bg: 0x9fb4ae, hemi: 0.85, sun: 1.15, figure: 0xffffff },
+    rain: { bg: 0x7d8d8f, hemi: 0.85, sun: 0.85, figure: 0xdde4e6 },
+    night: { bg: 0x1c2430, hemi: 0.5, sun: 0.25, figure: 0x6f7b98 },
   };
   const SUN_COLOR = 0xffe2b8;
   const NIGHT_WINDOW = 0xffb35c;
@@ -202,6 +203,8 @@
 
   function createRenderer(canvas, world, layout) {
     const T = root.THREE;
+    const { streetActor, animateStreetActor, tintActor } = root.ArenaActors;
+    const SPRITES = root.ArenaSprites;
     const renderer = new T.WebGLRenderer({ canvas, antialias: false });
     renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = true;
@@ -475,19 +478,15 @@
     rain.visible = false;
     scene.add(rain);
 
-    // Figures are animated meshes. They do not cast shadows: each one gets a soft round shadow on the
-    // ground under its feet, which costs almost nothing to move.
+    // Figures are sprites (see actors.js). They cast no shadow, so each one gets a soft round one under its feet.
     const blobGeometry = new T.CircleGeometry(0.5, 16);
     blobGeometry.rotateX(-Math.PI / 2);
     const blobMaterial = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
-    function figure(type, look) {
-      const actor = streetActor(T, scene, type, look);
-      actor.root.scale.setScalar(ACTOR_SCALE);
-      actor.root.traverse((o) => {
-        if (o.isMesh) o.castShadow = false;
-      });
+    function figure(key, look) {
+      const actor = streetActor(T, scene, key, look);
+      tintActor(actor, MOOD[mood || 'day'].figure);
       const blob = new T.Mesh(blobGeometry, blobMaterial);
-      blob.scale.setScalar(ACTOR_SCALE);
+      blob.scale.setScalar(SHADOW_SIZE);
       blob.renderOrder = 1;
       scene.add(blob);
       return { actor, blob };
@@ -502,14 +501,14 @@
         scene.remove(playerFigure.actor.root);
         scene.remove(playerFigure.blob);
         playerFigure.actor.root.traverse((o) => {
-          if (o.geometry) o.geometry.dispose();
           if (o.material) o.material.dispose();
         });
       }
-      playerFigure = figure(0, look);
+      playerFigure = figure(SPRITES.survivorKey(look), look);
       playerKey = key;
     }
     const infectedFigures = new Map();
+    const allFigures = () => [playerFigure, ...infectedFigures.values()].filter(Boolean);
 
     function applyMood(key) {
       mood = key;
@@ -519,6 +518,7 @@
       scene.background.set(m.bg);
       glassMaterial.emissive.set(key === 'night' ? NIGHT_WINDOW : 0x000000);
       glassMaterial.emissiveIntensity = key === 'night' ? 0.9 : 0;
+      for (const f of allFigures()) tintActor(f.actor, m.figure);
       shadowDirty = true;
     }
     applyMood('day');
@@ -575,21 +575,14 @@
       lastTime = now;
       const p = view.player;
       visPlayer = follow(visPlayer, p, dt, FOLLOW_PLAYER);
-      animateStreetActor(
-        playerFigure.actor,
-        { x: visPlayer.x, y: visPlayer.y, sneaking: Boolean(p.sneaking), stun: 0, target: false, memory: 0 },
-        dt * 1000,
-        now,
-        false,
-        false,
-      );
+      animateStreetActor(playerFigure.actor, { x: visPlayer.x, y: visPlayer.y, sneaking: Boolean(p.sneaking), stun: 0 }, dt * 1000, now);
       playerFigure.blob.position.set(visPlayer.x, 0.03, visPlayer.y);
 
       const alive = new Set();
       for (const z of view.infected || []) {
         let figureOf = infectedFigures.get(z.id);
         if (!figureOf) {
-          figureOf = figure(1 + ((Number(z.id) || 0) % 2));
+          figureOf = figure(SPRITES.infectedKey(z.id));
           infectedFigures.set(z.id, figureOf);
         }
         figureOf.actor.root.visible = true;
@@ -597,15 +590,7 @@
         const spot = follow(visInfected.get(z.id), z, dt, FOLLOW_INFECTED);
         visInfected.set(z.id, spot);
         figureOf.blob.position.set(spot.x, 0.03, spot.y);
-        const hunting = z.state === 'chase';
-        animateStreetActor(
-          figureOf.actor,
-          { x: spot.x, y: spot.y, sneaking: false, stun: z.stun || 0, target: hunting, memory: hunting ? 1 : 0 },
-          dt * 1000,
-          now,
-          false,
-          false,
-        );
+        animateStreetActor(figureOf.actor, { x: spot.x, y: spot.y, sneaking: false, stun: z.stun || 0 }, dt * 1000, now);
         alive.add(z.id);
       }
       for (const [id, figureOf] of infectedFigures) {

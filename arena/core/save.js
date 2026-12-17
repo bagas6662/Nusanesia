@@ -48,6 +48,12 @@
     if (obj.missionIndex !== undefined && (!Number.isInteger(obj.missionIndex) || obj.missionIndex < 0 || obj.missionIndex > 3)) {
       return false;
     }
+    // The city the survivor is in. Older saves have none and count as Bandung.
+    for (const k of ['province', 'city']) {
+      if (obj[k] !== undefined && typeof obj[k] !== 'string') return false;
+    }
+    // The clothes the survivor wears. Older saves have none.
+    if (obj.worn !== undefined && obj.worn !== null && typeof obj.worn !== 'string') return false;
     return true;
   }
 

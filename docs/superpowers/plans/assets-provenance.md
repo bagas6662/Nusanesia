@@ -24,7 +24,9 @@ Catatan internal untuk pengecekan lisensi. Tidak ada kredit yang ditampilkan di 
 ## Paket 3D untuk manusia, zombie, dan gedung
 
 - Dicek: halaman pertama https://itch.io/game-assets/tag-pixel-art/tag-zombies (2026-12-03).
-- Yang gratis dan terlihat di halaman itu adalah sprite 2D (mis. "Post-Apocalypse Pixel Art - Asset Pack", "Urban Zombie Pixel Art Pack FREE", "Free Pixel Survival Items Pack"). Lisensinya belum diperiksa satu per satu, dan tidak dipakai.
+- Yang gratis dan terlihat di halaman itu adalah sprite 2D (mis. "Post-Apocalypse Pixel Art - Asset Pack", "Urban Zombie Pixel Art Pack FREE", "Free Pixel Survival Items Pack").
+- Diperbarui 2026-12-07: sprite penyintas dan zombie dari GegX (tiga paket gratis) dan ikon item dari Domin Dev (Free Pixel Survival Items Pack) sekarang dipakai. Lisensi dan daftar lengkapnya ada di `assets/CREDITS.md`. Paket Post-Apocalypse dan Urban Zombie tidak dipakai.
+- Diperbarui 2026-12-17: sprite GegX dihapus, karena penyintas dan zombi sudah digambar dari LPC. Ikon item dari Domin Dev diganti dengan ikon buatan sendiri. Lihat `assets/CREDITS.md`.
 - Paket 3D (voxel dan low-poly, mis. dari monogon) yang terlihat berada dalam bundel berbayar. Tidak dibeli.
 - Keputusan: tidak ada paket 3D CC0 atau tanpa kewajiban kredit yang sudah diverifikasi. Model dibuat dari kode (kotak, silinder, dan tekstur piksel), sesuai cadangan di rencana.
 

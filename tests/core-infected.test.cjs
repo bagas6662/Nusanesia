@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { createInfected, updateInfected } = require('../arena/core/infected.js');
+const { createInfected, updateInfected, rollTraits } = require('../arena/core/infected.js');
 const { createRng } = require('../arena/core/rng.js');
 const cfg = require('../data/stats.json').infected;
 
@@ -70,4 +70,12 @@ test('a stunned infected neither moves nor attacks', () => {
   assert.deepStrictEqual(I.pos, { x: 0, y: 0 });
   assert.strictEqual(I.attackReady, false);
   assert.strictEqual(I.stun, 0.5);
+});
+
+test('rollTraits: most zombies shamble, and about one in eight sprints', () => {
+  const rng = createRng(7);
+  const paces = Array.from({ length: 2000 }, () => rollTraits(rng).pace);
+  const sprinters = paces.filter((p) => p >= 1.5).length;
+  assert.ok(sprinters > 180 && sprinters < 320, `sprinters: ${sprinters}`);
+  assert.ok(paces.every((p) => p >= 0.75 && p < 1.8), 'pace out of range');
 });

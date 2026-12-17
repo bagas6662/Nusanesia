@@ -41,5 +41,13 @@
     return true;
   }
 
-  return { createInventory, addItem, removeItem, countItem, totalWeight };
+  // Atomic: takes one takeId and puts one giveId in its place (giveId may be null). A refused swap changes nothing.
+  function exchange(inv, takeId, giveId) {
+    if (!removeItem(inv, takeId, 1)) return false;
+    if (!giveId || addItem(inv, giveId, 1)) return true;
+    addItem(inv, takeId, 1);
+    return false;
+  }
+
+  return { createInventory, addItem, removeItem, countItem, totalWeight, exchange };
 });

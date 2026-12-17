@@ -9,10 +9,15 @@
   const RADIUS = 0.3;
   const TAU = Math.PI * 2;
 
-  function createInfected(id, pos) {
+  // traits come from rollTraits; the default is a plain zombie at the base speed.
+  function createInfected(id, pos, traits = { pace: 1, phase: 0 }) {
     return {
       id,
       pos: { x: pos.x, y: pos.y },
+      pace: traits.pace,
+      phase: traits.phase,
+      clock: 0,
+      pauseTimer: 0,
       facing: 0,
       state: 'wander',
       lostTimer: 0,
@@ -25,6 +30,16 @@
       wanderTarget: null,
       wanderTimer: 0,
     };
+  }
+
+  // Most zombies shamble, some lurch faster, and about one in eight sprints faster than the player walks.
+  function rollTraits(rng) {
+    const r = rng();
+    let pace;
+    if (r < 0.12) pace = 1.5 + rng() * 0.3;
+    else if (r < 0.4) pace = 1.05 + rng() * 0.25;
+    else pace = 0.75 + rng() * 0.25;
+    return { pace, phase: rng() * TAU };
   }
 
   function canSee(I, player, segments, cfg) {
@@ -43,13 +58,17 @@
     return true;
   }
 
-  function moveToward(I, target, maxStep, segments) {
+  // sway bends the step sideways, so a wandering zombie weaves instead of walking straight.
+  function moveToward(I, target, maxStep, segments, sway = 0) {
     const dx = target.x - I.pos.x;
     const dy = target.y - I.pos.y;
     const d = Math.hypot(dx, dy);
     if (d < 1e-9) return;
     const s = Math.min(maxStep, d);
-    const r = C.moveAndSlide(I.pos, { x: (dx / d) * s, y: (dy / d) * s }, RADIUS, segments);
+    const side = sway * s * Math.sin(I.clock * 2.5 + I.phase);
+    const vx = (dx / d) * s - (dy / d) * side;
+    const vy = (dy / d) * s + (dx / d) * side;
+    const r = C.moveAndSlide(I.pos, { x: vx, y: vy }, RADIUS, segments);
     I.pos = { x: r.x, y: r.y };
     I.facing = Math.atan2(dy, dx);
   }
@@ -60,6 +79,7 @@
     const { player, segments, rng, config: cfg } = ctx;
     I.cooldown = Math.max(0, I.cooldown - dt);
     I.attackReady = false;
+    I.clock += dt;
     if (I.stun > 0) {
       I.stun = Math.max(0, I.stun - dt);
       return I;
@@ -94,12 +114,14 @@
         I.facing = Math.atan2(player.pos.y - I.pos.y, player.pos.x - I.pos.x);
         return I;
       }
-      moveToward(I, seen ? player.pos : I.lastSeen || player.pos, cfg.speed * dt, segments);
+      moveToward(I, seen ? player.pos : I.lastSeen || player.pos, cfg.speed * I.pace * dt, segments);
     } else if (I.state === 'alert') {
       I.alertTimer -= dt;
       const reached = Math.hypot(I.alertPos.x - I.pos.x, I.alertPos.y - I.pos.y) < 0.2;
       if (I.alertTimer <= 0 || reached) I.state = 'wander';
-      else moveToward(I, I.alertPos, cfg.speed * dt, segments);
+      else moveToward(I, I.alertPos, cfg.speed * I.pace * dt, segments, 0.6);
+    } else if (I.pauseTimer > 0) {
+      I.pauseTimer -= dt;
     } else {
       const reached =
         !I.wanderTarget || Math.hypot(I.wanderTarget.x - I.pos.x, I.wanderTarget.y - I.pos.y) < 0.2;
@@ -108,12 +130,14 @@
         const r = 1 + rng() * 2;
         I.wanderTarget = { x: I.pos.x + Math.cos(a) * r, y: I.pos.y + Math.sin(a) * r };
         I.wanderTimer = 4 + rng() * 4;
+        // Many zombies stand still for a moment before they shamble on.
+        if (rng() < 0.3) I.pauseTimer = 1 + rng() * 3;
       }
       I.wanderTimer -= dt;
-      moveToward(I, I.wanderTarget, cfg.speed * 0.4 * dt, segments);
+      moveToward(I, I.wanderTarget, cfg.speed * 0.4 * I.pace * dt, segments, 0.6);
     }
     return I;
   }
 
-  return { createInfected, updateInfected };
+  return { createInfected, updateInfected, rollTraits };
 });

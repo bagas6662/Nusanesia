@@ -7,6 +7,12 @@
     "paku": { "name": "Paku", "weight": 0.02, "kind": "bangunan", "tuned": true },
     "palu": { "name": "Palu", "weight": 1.0, "kind": "perkakas", "tuned": true },
     "kunci_sedan": { "name": "Kunci sedan", "weight": 0.05, "kind": "kunci", "tuned": true },
-    "kaos": { "name": "Kaos", "weight": 0.2, "kind": "pakaian", "tuned": true }
+    "kaos": { "name": "Kaos", "weight": 0.2, "kind": "pakaian", "tuned": true },
+    "baju_cardigan": { "name": "Kardigan", "weight": 0.5, "kind": "pakaian", "top": "cardigan", "icon": "kaos" },
+    "baju_kancing": { "name": "Kemeja kancing", "weight": 0.5, "kind": "pakaian", "top": "buttoned", "icon": "kaos" },
+    "baju_polo": { "name": "Polo", "weight": 0.5, "kind": "pakaian", "top": "polo", "icon": "kaos" },
+    "baju_lengan": { "name": "Lengan panjang", "weight": 0.5, "kind": "pakaian", "top": "longsleeve", "icon": "kaos" },
+    "baju_rantai": { "name": "Zirah rantai", "weight": 0.5, "kind": "pakaian", "top": "chainmail", "icon": "kaos" },
+    "baju_kulit": { "name": "Zirah kulit", "weight": 0.5, "kind": "pakaian", "top": "leather", "icon": "kaos" }
   }
 }

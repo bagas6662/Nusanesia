@@ -16,6 +16,7 @@ const TYPES = {
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
   '.mp4': 'video/mp4',
+  '.bin': 'application/octet-stream',
 };
 const FOLDERS = ['arena/', 'data/', 'assets/', 'ui/'];
 

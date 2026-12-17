@@ -8,13 +8,16 @@
   const SOUND_KEY = 'nusa.sound';
   const SCREENS = ['menu', 'guide', 'scores', 'character', 'profile'];
   const PROFILE = window.ArenaProfile;
-  // The look choices, one row of buttons per part of the look, in the order the page shows them.
+  // The look choices, one row per part of the look, in the order the page shows them. A colour row is
+  // drawn as swatches, named by the list in strings.js at the same position.
+  const swatchName = (part) => (value, index) => I.lookup(strings, lang, `character.swatch.${part}`)[index];
   const CHOICE_GROUPS = [
     { id: 'genderChoices', key: 'gender', values: PROFILE.GENDERS, label: (v) => I.t(strings, lang, `character.gender.${v}`) },
+    { id: 'skinChoices', key: 'skin', values: PROFILE.SKIN_TONES, swatch: true, label: swatchName('skin') },
     { id: 'hairChoices', key: 'hair', values: PROFILE.HAIR_STYLES, label: (v) => I.t(strings, lang, `character.hair.${v}`) },
-    { id: 'hairColorChoices', key: 'hairColor', values: PROFILE.HAIR_COLORS, swatch: true },
-    { id: 'skinChoices', key: 'skin', values: PROFILE.SKIN_TONES, swatch: true },
-    { id: 'jacketChoices', key: 'jacket', values: PROFILE.JACKETS, swatch: true },
+    { id: 'hairColorChoices', key: 'hairColor', values: PROFILE.HAIR_COLORS, swatch: true, label: swatchName('hairColor') },
+    { id: 'topChoices', key: 'top', values: PROFILE.TOPS, label: (v) => I.t(strings, lang, `character.top.${v}`) },
+    { id: 'jacketChoices', key: 'jacket', values: PROFILE.JACKETS, swatch: true, label: swatchName('jacket') },
     { id: 'accessoryChoices', key: 'accessory', values: PROFILE.ACCESSORIES, label: (v) => I.t(strings, lang, `character.accessory.${v}`) },
   ];
 
@@ -27,6 +30,8 @@
   let socialState = { status: 'empty' };
   // Where the character form goes when saved: the map after Play, the menu after Edit profile.
   let afterCharacter = 'atlas';
+  // The follow the map waits for. The game cannot check Instagram, so this is the player's own tick.
+  let followed = PROFILE.loadFollow(storage);
 
   // One sound source for the menu and the arena, so the sound switch applies to both.
   const audio = window.ArenaAudio ? window.ArenaAudio.createAudio(window) : null;
@@ -144,10 +149,23 @@
     PROFILE.saveProfile(storage, profile);
   }
 
+  // Draws the survivor's bust into a frame. A newer look replaces one that is still loading.
+  const avatarRequests = new WeakMap();
+  function paintAvatar(frame, look, scale) {
+    if (!window.ArenaSprites) return;
+    const request = {};
+    avatarRequests.set(frame, request);
+    window.ArenaSprites.portraitAsync(look, scale).then((canvas) => {
+      if (!canvas || avatarRequests.get(frame) !== request) return;
+      canvas.setAttribute('aria-hidden', 'true');
+      frame.replaceChildren(canvas);
+    });
+  }
+
   function renderMenuProfile() {
     const name = displayName(profile.name);
     $('menuName').textContent = name;
-    $('menuAvatar').innerHTML = PROFILE.avatarSvg(profile.look);
+    paintAvatar($('menuAvatar'), profile.look, 1);
     $('btnProfile').setAttribute('aria-label', `${I.t(strings, lang, 'menu.profile')}: ${name}`);
   }
 
@@ -159,13 +177,20 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.value = value;
+        const label = group.label(value, index);
         if (group.swatch) {
+          // The fill carries the colour. The name is the accessible label and the hover tip.
+          const fill = document.createElement('span');
+          fill.className = 'swatch-fill';
+          fill.style.backgroundColor = value;
+          fill.setAttribute('aria-hidden', 'true');
           button.className = 'swatch';
-          button.style.setProperty('--sw', value);
-          button.setAttribute('aria-label', I.t(strings, lang, 'character.swatch').replace('{n}', String(index + 1)));
+          button.append(fill);
+          button.title = label;
+          button.setAttribute('aria-label', label);
         } else {
           button.className = 'chip';
-          button.textContent = group.label(value);
+          button.textContent = label;
         }
         button.addEventListener('click', () => pickLook(group.key, value));
         return button;
@@ -179,7 +204,7 @@
         button.setAttribute('aria-pressed', String(button.dataset.value === profile.look[group.key]));
       }
     }
-    $('lookPreview').innerHTML = PROFILE.avatarSvg(profile.look);
+    paintAvatar($('lookPreview'), profile.look, 3);
   }
 
   function pickLook(key, value) {
@@ -240,6 +265,7 @@
     $('formStatus').textContent = '';
     markChoices();
     renderSocialStatus();
+    renderFollowGate();
     show('character');
   }
 
@@ -250,6 +276,10 @@
       $('socialInput').focus();
       return;
     }
+    if (afterCharacter !== 'menu' && !followed) {
+      $('followConfirm').focus();
+      return;
+    }
     profile.name = PROFILE.cleanName($('nameInput').value);
     saveProfile();
     renderMenuProfile();
@@ -257,11 +287,25 @@
     else showAtlas();
   }
 
+  // The map waits for the follow. Editing the survivor from the menu does not need it.
+  function renderFollowGate() {
+    const gated = afterCharacter !== 'menu';
+    $('followGate').hidden = !gated;
+    $('followConfirm').checked = followed;
+    $('characterSubmit').disabled = gated && !followed;
+  }
+
+  function onFollowChange() {
+    followed = $('followConfirm').checked;
+    PROFILE.saveFollow(storage, followed);
+    renderFollowGate();
+  }
+
   // The profile page: the avatar, the name, and a link for the social profile the player gave.
   function renderProfile() {
     const social = profile.social;
     $('profileName').textContent = displayName(profile.name);
-    $('profileAvatar').innerHTML = PROFILE.avatarSvg(profile.look);
+    paintAvatar($('profileAvatar'), profile.look, 3);
     $('profileEmpty').hidden = Boolean(social);
     $('profileLinks').replaceChildren(...(social ? [profileLink(social)] : []));
   }
@@ -355,6 +399,8 @@
     $('nameInput').addEventListener('input', onNameInput);
     $('socialInput').addEventListener('input', onSocialInput);
     $('characterForm').addEventListener('submit', onCharacterSubmit);
+    $('followLink').href = PROFILE.FOLLOW_URL;
+    $('followConfirm').addEventListener('change', onFollowChange);
     $('btnScores').addEventListener('click', () => show('scores'));
     $('btnGuide').addEventListener('click', () => show('guide'));
     $('btnSound').addEventListener('click', () => {

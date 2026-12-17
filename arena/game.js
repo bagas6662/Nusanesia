@@ -7,9 +7,11 @@ const gameWorld = (() => {
   const RANGE = 1.2;
   const SHELTER_RANGE = 2;
   const DOOR_TAP = 1.2;
-  const INFECTED_COUNT = 24;
+  const INFECTED_COUNT = 60;
   const SAVE_EVERY = 10;
   const DIRS = { up: [-1, -1], down: [1, 1], left: [-1, 1], right: [1, -1] };
+  // The hand-made street. Every other city is built from its map file.
+  const BRAGA = { province: '32', city: 'Kota Bandung' };
 
   let data = null;
   let layout = null;
@@ -41,6 +43,11 @@ const gameWorld = (() => {
   let stepTimer = 0;
   let audio = null;
   let tenseNow = false;
+  let place = null; // { province, city } of the survivor
+  let piles = []; // the bags on the ground, as the drop store holds them
+  const pileFx = new Map(); // bag id -> the beacon shown for it
+  let cityMaps = []; // the city maps in data/kota, as their index lists them
+  let builtFor = null; // the place the streets and renderer were built for, as "province|city"
 
   const $ = (id) => document.getElementById(id);
   const now = () => performance.now();
@@ -51,6 +58,8 @@ const gameWorld = (() => {
     hud.message(text);
     statusUntil = now() + 4000;
   }
+
+  const isKnownItem = (id) => Object.prototype.hasOwnProperty.call(data.items.items, id);
 
   function centroid(poly) {
     const n = poly.length;
@@ -74,12 +83,54 @@ const gameWorld = (() => {
     return Object.fromEntries(names.map((n, i) => [n, parts[i]]));
   }
 
-  async function boot() {
-    data = await loadData();
-    ArenaHouses.setRoomTypes(data.rooms.types);
-    layout = ArenaLayout.buildLayout(braga, district);
+  // The layout of one city. Braga is the hand-made street; every other city is read from its map file.
+  async function layoutFor(target) {
+    if (target.province === BRAGA.province && target.city === BRAGA.city) return ArenaLayout.buildLayout(braga, district);
+    const entry = cityMaps.find((c) => c.province === target.province && c.name === target.city);
+    if (!entry) throw new Error(`no map for ${target.city}`);
+    const res = await fetch(`data/kota/${entry.file}`);
+    if (!res.ok) throw new Error(`data/kota/${entry.file} ${res.status}`);
+    return ArenaCityMap.buildCityLayout(ArenaCityBin.decode(new Uint8Array(await res.arrayBuffer())));
+  }
+
+  // The lot of the house nearest a point. A city without a shop lot of its own gets its shop there.
+  function nearestLot(list, from) {
+    let best = null;
+    let bestD = Infinity;
+    for (const h of list) {
+      const d = Math.hypot(h.frame.cx - from.x, h.frame.cy - from.y);
+      if (d < bestD) {
+        bestD = d;
+        best = h.lotId;
+      }
+    }
+    return best;
+  }
+
+  // Frees the scene of the city before. The canvas stays, and the next renderer draws on it.
+  function disposeRenderer() {
+    if (!renderer) return;
+    renderer.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) {
+        for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+        m.dispose();
+      }
+    });
+    renderer.dispose();
+    renderer = null;
+    effects = null;
+  }
+
+  // Builds one city's streets, houses and renderer. Runs again when the survivor enters another city.
+  async function buildCity(target) {
+    builtFor = null; // a build that fails part way must not leave the old city marked as built
+    layout = await layoutFor(target);
     world = ArenaWorld.buildWorld(layout, SEED);
     houses = world.houses;
+    if (layout.landmarks.tokoLotId == null) layout.landmarks.tokoLotId = nearestLot(houses, layout.spawns.north);
+    roomType.clear();
+    doorById.clear();
     // The shop lot is always a shop, so its shelves always hold the mission's food and car key.
     for (const h of houses) {
       for (const r of h.rooms) {
@@ -90,10 +141,33 @@ const gameWorld = (() => {
     for (const s of world.segments) if (s.kind === 'door') doorById.set(s.doorId, s);
     rebuildGrid();
     index = ArenaSpatial.createSegmentIndex(world.segments, 4);
+    disposeRenderer();
     renderer = ArenaRender.createRenderer($('board'), world, layout);
+    renderer.setZoom(zoomLevel);
     effects = ArenaVfx.createEffects(renderer);
     effects.load(['blood-splat', 'hit-spark', 'dust-puff', 'footstep-puff', 'interact-prompt-pulse', 'loot-beam']);
-    hud = ArenaHud.createHud(document, ArenaInventory);
+    builtFor = `${target.province}|${target.city}`;
+  }
+
+  // The place of a living survivor's save, or null when there is none.
+  function savedPlace() {
+    const parsed = ArenaSave.parseSave(localStorage.getItem(ArenaSave.SAVE_KEY));
+    if (!parsed.ok || parsed.state.stats.dead) return null;
+    return { province: parsed.state.province || BRAGA.province, city: parsed.state.city || BRAGA.city };
+  }
+
+  // The header and the canvas label name the place the survivor is in.
+  function showPlace() {
+    $('placeCity').textContent = place.city.toUpperCase();
+    $('placeStreet').textContent = layout.title;
+    $('board').setAttribute('aria-label', `${layout.title}, arena survival`);
+  }
+
+  async function boot() {
+    data = await loadData();
+    ArenaHouses.setRoomTypes(data.rooms.types);
+    cityMaps = await fetch('data/kota/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    hud = ArenaHud.createHud(document, wear);
     audio = window.nusaAudio || ArenaAudio.createAudio(window);
     input = ArenaInput.createInput(window, $('board'), { onTap: tap, onContext: contextAt, onKey: key });
     ArenaInput.bindPad(document, input.keys);
@@ -105,8 +179,14 @@ const gameWorld = (() => {
     booted = true;
   }
 
-  function freshState(spawnKey) {
-    const sp = layout.spawns[spawnKey] || layout.spawns.north;
+  // Clothes are the items that name a top. Any other id, or an unknown one, is not clothes.
+  function isClothes(id) {
+    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(data.items.items, id) && Boolean(data.items.items[id].top);
+  }
+
+  // A new life starts at the north spawn of the city. The survivor does not pick a spawn.
+  function freshState() {
+    const sp = layout.spawns.north;
     const snap = ArenaGrid.nearestWalkable(grid, sp) || sp;
     return {
       player: { x: snap.x, y: snap.y, facing: 0 },
@@ -114,7 +194,7 @@ const gameWorld = (() => {
       openDoors: new Set(),
       barricades: new Set(),
       searched: new Set(),
-      missions: ArenaMissions.createMissions(0),
+      missions: ArenaMissions.createMissions(0, layout.names),
       lastFree: { x: snap.x, y: snap.y },
       path: null,
       afterPath: null,
@@ -125,15 +205,19 @@ const gameWorld = (() => {
       noiseTimer: 0,
       infected: [],
       deathShown: false,
+      dropped: false,
+      bagLost: false,
       lived: 0,
+      worn: null,
     };
   }
 
   function restoreState(saved) {
-    const s = freshState('north');
+    const s = freshState();
     s.player = { x: saved.player.x, y: saved.player.y, facing: saved.player.facing || 0 };
     s.lastFree = { x: s.player.x, y: s.player.y };
     s.lived = saved.lived || 0;
+    s.worn = isClothes(saved.worn) ? saved.worn : null;
     for (const k of ['hunger', 'thirst', 'fatigue', 'health', 'stamina', 'bleeding', 'dead']) {
       if (k in saved.stats) s.stats[k] = saved.stats[k];
     }
@@ -154,7 +238,7 @@ const gameWorld = (() => {
       }
     }
     for (const id of saved.searched || []) s.searched.add(id);
-    s.missions = ArenaMissions.createMissions(saved.missionIndex || 0);
+    s.missions = ArenaMissions.createMissions(saved.missionIndex || 0, layout.names);
     return s;
   }
 
@@ -167,33 +251,41 @@ const gameWorld = (() => {
       const p = pts[Math.floor(rng() * pts.length)];
       const snap = ArenaGrid.nearestWalkable(grid, p, 4);
       if (!snap || dist(snap, s.player) < 10) continue;
-      s.infected.push(ArenaInfected.createInfected(`z${i}`, snap));
+      s.infected.push(ArenaInfected.createInfected(`z${i}`, snap, ArenaInfected.rollTraits(rng)));
     }
   }
 
-  function newOrLoad(spawnKey) {
+  function newOrLoad(chosen) {
     queue = ArenaActions.createActionQueue();
     inv = ArenaInventory.createInventory({ maxWeight: MAX_WEIGHT, items: data.items.items });
     infectedRng = ArenaRng.createRng(SEED + 1);
     const raw = localStorage.getItem(ArenaSave.SAVE_KEY);
     const parsed = ArenaSave.parseSave(raw);
+    // A living survivor stays in its city. The atlas keeps that choice locked until a death.
     if (parsed.ok && !parsed.state.stats.dead) {
+      place = { province: parsed.state.province || BRAGA.province, city: parsed.state.city || BRAGA.city };
       state = restoreState(parsed.state);
     } else {
-      state = freshState(spawnKey);
+      place = chosen;
+      state = freshState();
       if (raw !== null) msg('Data simpanan rusak, mulai baru.');
     }
     spawnInfected(state);
+    piles = ArenaDrops.parseDrops(localStorage.getItem(ArenaDrops.DROP_KEY), isKnownItem);
+    syncPileFx();
   }
 
   function save() {
     if (!state) return;
     if (state.stats.dead) {
+      if (!state.dropped) dropBag();
       localStorage.removeItem(ArenaSave.SAVE_KEY);
       return;
     }
     const s = state.stats;
     const payload = {
+      province: place.province,
+      city: place.city,
       player: { x: state.player.x, y: state.player.y, facing: state.player.facing },
       stats: { hunger: s.hunger, thirst: s.thirst, fatigue: s.fatigue, health: s.health, stamina: s.stamina, bleeding: s.bleeding, dead: s.dead },
       inventory: [...inv.stacks],
@@ -202,12 +294,48 @@ const gameWorld = (() => {
       barricades: [...state.barricades],
       searched: [...state.searched],
       missionIndex: state.missions.position(),
+      worn: state.worn,
     };
     try {
       localStorage.setItem(ArenaSave.SAVE_KEY, ArenaSave.serialize(payload));
     } catch {
       // A full or blocked store must not stop the game.
     }
+  }
+
+  // The bag falls where the survivor died. It is written once per death, and then it is the only record of it.
+  function dropBag() {
+    state.dropped = true;
+    const items = [...inv.stacks].map(([id, qty]) => [id, qty]);
+    // The top being worn falls with the bag, so the next life starts from the profile look.
+    if (state.worn) {
+      const same = items.find(([id]) => id === state.worn);
+      if (same) same[1] += 1;
+      else items.push([state.worn, 1]);
+    }
+    inv.stacks.clear();
+    if (!items.length) return;
+    const pile = {
+      id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      province: place.province,
+      city: place.city,
+      x: state.player.x,
+      y: state.player.y,
+      items,
+    };
+    try {
+      changePiles((list) => ArenaDrops.replacePile(list, pile));
+    } catch {
+      state.bagLost = true;
+    }
+  }
+
+  // Reads the stored bags, applies one change and writes them back, so bags stored by another tab survive.
+  function changePiles(change) {
+    const next = change(ArenaDrops.parseDrops(localStorage.getItem(ArenaDrops.DROP_KEY), isKnownItem));
+    localStorage.setItem(ArenaDrops.DROP_KEY, ArenaDrops.serializeDrops(next));
+    piles = next;
+    syncPileFx();
   }
 
   function clampToBounds(p) {
@@ -263,7 +391,9 @@ const gameWorld = (() => {
     const door = nearestDoor(RANGE);
     if (door) return { x: (door.a.x + door.b.x) / 2, y: (door.a.y + door.b.y) / 2 };
     const c = nearestContainer(RANGE);
-    return c ? c.pos : null;
+    if (c) return c.pos;
+    const pile = pileInReach(RANGE);
+    return pile ? { x: pile.x, y: pile.y } : null;
   }
 
   function cancelAction(reason) {
@@ -319,6 +449,58 @@ const gameWorld = (() => {
       }
     }
     return best;
+  }
+
+  // One beacon for each bag in this city. A beacon is an effect that loops until it is stopped.
+  function syncPileFx() {
+    if (!place || !effects) return;
+    const here = ArenaDrops.pilesIn(piles, place.province, place.city);
+    for (const [id, handle] of pileFx) {
+      if (!here.some((p) => p.id === id)) {
+        effects.stop(handle);
+        pileFx.delete(id);
+      }
+    }
+    for (const p of here) {
+      if (!pileFx.has(p.id)) pileFx.set(p.id, fx('loot-beam', p.x, p.y, { loop: true, height: 2.5, y: 1.25 }));
+    }
+  }
+
+  function pileTarget(p, d) {
+    return {
+      kind: 'pile',
+      title: 'Tas jatuh',
+      pos: { x: p.x, y: p.y },
+      reach: RANGE,
+      d,
+      options: [{ label: 'Ambil barang', run: () => takePile(p.id) }],
+    };
+  }
+
+  // The nearest bag in reach, or null. A bag behind a wall or a shut door is not in reach.
+  function pileInReach(range) {
+    if (!place) return null;
+    let best = null;
+    let bestD = range;
+    for (const p of ArenaDrops.pilesIn(piles, place.province, place.city)) {
+      const d = dist(p, state.player);
+      if (d <= bestD && reachable(pileTarget(p, d))) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  // What the guide shows for the nearest bag in this city, or null when there is none.
+  // Within reach there is no direction to point at, so degrees is null and the arrow hides.
+  function pileGuide() {
+    if (!place || !state) return null;
+    const pile = ArenaDrops.nearestPile(ArenaDrops.pilesIn(piles, place.province, place.city), state.player, Infinity);
+    if (!pile) return null;
+    const guide = ArenaDrops.guideTo(state.player, pile, layout.unitMeters);
+    const near = guide.metres < ArenaDrops.NEAR_METRES;
+    return { degrees: near ? null : guide.degrees, text: ArenaDrops.guideText(guide) };
   }
 
   function nearestInfected(range) {
@@ -395,6 +577,10 @@ const gameWorld = (() => {
       const d = gap(z.pos);
       if (d <= 1.0) out.push(infectedTarget(z, d));
     }
+    for (const p of place ? ArenaDrops.pilesIn(piles, place.province, place.city) : []) {
+      const d = gap(p);
+      if (d <= 1.0) out.push(pileTarget(p, d));
+    }
     const waterD = dist(layout.landmarks.water, w);
     if (waterD <= 1.6) out.push(waterTarget(waterD));
     const shelterD = dist(layout.landmarks.shelter, w);
@@ -449,7 +635,7 @@ const gameWorld = (() => {
   function shelterTarget(d) {
     return {
       kind: 'shelter',
-      title: 'Pos Braga',
+      title: layout.names.shelter,
       pos: layout.landmarks.shelter,
       reach: SHELTER_RANGE,
       d,
@@ -639,8 +825,26 @@ const gameWorld = (() => {
     });
   }
 
+  // Puts on a top from the bag. The top already worn goes back into the bag.
+  function wear(id) {
+    if (!isClothes(id)) return;
+    if (ArenaInventory.countItem(inv, id) < 1) return msg('Baju itu tidak ada di ransel.');
+    startAction('wear', () => {
+      if (!ArenaInventory.exchange(inv, id, state.worn)) return msg('Ransel tidak muat untuk menukar baju.');
+      state.worn = id;
+      renderer.setSurvivor(wornLook());
+      msg(`Kamu memakai ${data.items.items[id].name}.`);
+    });
+  }
+
+  // The figure wears the top of the item worn in this life, or the profile look when nothing is worn.
+  function wornLook() {
+    const look = ArenaProfile.loadProfile(window.localStorage).look;
+    return state.worn ? { ...look, top: data.items.items[state.worn].top } : look;
+  }
+
   function rest() {
-    if (!nearShelter()) return msg('Istirahat hanya bisa di Pos Braga.');
+    if (!nearShelter()) return msg(`Istirahat hanya bisa di ${layout.names.shelter}.`);
     startAction('rest', () => msg('Kamu selesai beristirahat.'));
   }
 
@@ -717,6 +921,35 @@ const gameWorld = (() => {
     });
   }
 
+  // Puts the bag's items back in the pack, as many as fit. What does not fit stays on the ground.
+  function takePile(id) {
+    startAction('pick', () => {
+      // Another tab may have taken the bag since this one last read the store.
+      piles = ArenaDrops.parseDrops(localStorage.getItem(ArenaDrops.DROP_KEY), isKnownItem);
+      syncPileFx();
+      const pile = piles.find((p) => p.id === id);
+      if (!pile) return msg('Tas itu sudah diambil.');
+      const took = [];
+      const kept = [];
+      for (const [itemId, qty] of pile.items) {
+        let n = 0;
+        while (n < qty && ArenaInventory.addItem(inv, itemId, 1)) n += 1;
+        if (n) took.push([itemId, n]);
+        if (qty > n) kept.push([itemId, qty - n]);
+      }
+      try {
+        changePiles((list) => ArenaDrops.replacePile(list, { ...pile, items: kept }));
+      } catch {
+        for (const [itemId, n] of took) ArenaInventory.removeItem(inv, itemId, n);
+        return msg('Tas tidak bisa diambil. Browser menolak menyimpan perubahannya.');
+      }
+      if (!took.length) return msg('Ransel penuh. Tidak ada yang bisa diambil.');
+      audio.sfx('pickup');
+      const names = took.map(([itemId, n]) => `${data.items.items[itemId].name} × ${n}`).join(', ');
+      msg(kept.length ? `Kamu mengambil ${names}. Ransel penuh, sisanya masih di tanah.` : `Kamu mengambil ${names}.`);
+    });
+  }
+
   function use() {
     if (!state || state.stats.dead) return;
     if (nearWater(state.player)) return fillWater();
@@ -724,6 +957,8 @@ const gameWorld = (() => {
     if (door) return openDoor(door);
     const c = nearestContainer(RANGE);
     if (c) return search(c);
+    const pile = pileInReach(RANGE);
+    if (pile) return takePile(pile.id);
     msg('Tidak ada yang bisa diinteraksi di dekat sini.');
   }
 
@@ -839,7 +1074,8 @@ const gameWorld = (() => {
       promptFx = null;
     }
     hud.vitals(state.stats, { distanceMeters: dist(state.player, objectivePos()) * layout.unitMeters });
-    hud.bag(inv, state.stats);
+    hud.bag(inv, state.stats, data.items.items, state.worn);
+    hud.guide(pileGuide());
     if (t > statusUntil && !state.stats.dead) hud.message(missionText());
   }
 
@@ -861,8 +1097,8 @@ const gameWorld = (() => {
       if (notice) {
         state.deathShown = true;
         recordScore();
-        msg(notice);
         save();
+        msg(state.bagLost ? `${notice} Tasmu tidak bisa disimpan di browser ini.` : notice);
       }
       cancelAction('mati');
       return;
@@ -980,20 +1216,24 @@ const gameWorld = (() => {
     raf = requestAnimationFrame(frame);
   }
 
-  async function start(spawnKey) {
+  async function start(chosen) {
     try {
       if (!booted) {
         if (!booting) booting = boot();
         await booting;
       }
+      // A living survivor stays in its city, so the map built is the one in its save.
+      const target = savedPlace() || chosen;
+      if (builtFor !== `${target.province}|${target.city}`) await buildCity(target);
     } catch {
       $('message').textContent = 'Data kawasan gagal dimuat.';
       return;
     }
-    newOrLoad(spawnKey);
+    newOrLoad(chosen);
+    showPlace();
     audio.unlock();
     audio.setWeather(weatherState);
-    renderer.setSurvivor(ArenaProfile.loadProfile(window.localStorage).look);
+    renderer.setSurvivor(wornLook());
     renderer.resize();
     running = true;
     last = now();
@@ -1013,6 +1253,8 @@ const gameWorld = (() => {
       effects.stop(promptFx);
       promptFx = null;
     }
+    if (effects) for (const handle of pileFx.values()) effects.stop(handle);
+    pileFx.clear();
     if (state) save();
   }
 

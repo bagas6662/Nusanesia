@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const S = require('../ui/strings.js');
 const I = require('../ui/i18n.js');
+const P = require('../ui/profile.js');
 
 // The shape of a dictionary: its keys, the length of each list, and the type of each value.
 function shape(node) {
@@ -52,4 +53,13 @@ test('t returns the chosen language, and falls back to Indonesian for a missing 
   const partial = { id: { x: { y: 'cadangan' } }, en: {} };
   assert.strictEqual(I.t(partial, 'en', 'x.y'), 'cadangan');
   assert.strictEqual(I.t(partial, 'en', 'x.tidakAda'), 'x.tidakAda');
+});
+
+test('every colour swatch has a name in both languages', () => {
+  const colours = { skin: P.SKIN_TONES, hairColor: P.HAIR_COLORS, jacket: P.JACKETS };
+  for (const lang of ['id', 'en']) {
+    for (const [part, list] of Object.entries(colours)) {
+      assert.strictEqual(S[lang].character.swatch[part].length, list.length, `${lang} ${part}`);
+    }
+  }
 });

@@ -2,6 +2,7 @@
   "eat": { "duration": 1.4 },
   "drink": { "duration": 1.0 },
   "bandage": { "duration": 2.3 },
+  "wear": { "duration": 3.0 },
   "barricade": { "duration": 4.0, "tuned": true },
   "search": { "duration": 1.5, "tuned": true },
   "open_door": { "duration": 0.5, "tuned": true },
