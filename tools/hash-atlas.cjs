@@ -7,7 +7,9 @@ const ATLAS_FILES = ['atlas.js', 'map.js', 'regions.js', 'places.js', 'leaflet.j
 function hashAtlas(root) {
   const out = {};
   for (const name of ATLAS_FILES) {
-    out[name] = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex');
+    // Windows autocrlf checkouts write CRLF; fold it so hashes match the repo.
+    const text = fs.readFileSync(path.join(root, name), 'latin1').replace(/\r\n/g, '\n');
+    out[name] = crypto.createHash('sha256').update(text, 'latin1').digest('hex');
   }
   return out;
 }
